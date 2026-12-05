@@ -224,3 +224,9 @@ __marimo__/
 
 # Guia pessoal P2 (não versionar)
 PLANO_P2.md
+
+# Banco vetorial local e dados SQLite gerados em runtime
+data/vectorstore/
+*.sqlite
+*.sqlite3
+
