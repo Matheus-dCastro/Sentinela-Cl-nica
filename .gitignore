@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Guia pessoal P2 (não versionar)
+PLANO_P2.md
