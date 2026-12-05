@@ -30,6 +30,24 @@ A classificação é centrada na **queixa principal** (principal sinal ou sintom
 - **Temperatura:** Classificada conforme faixa térmica axilar: >= 41,0 °C (Laranja), 39,0–40,9 °C (Amarelo), 37,5–38,9 °C (Verde), hipotermia <= 34 °C (Vermelho).
 - **Agravamento / Tempo de evolução:** Avaliar se a queixa ou lesão é recente/aguda; quadros crônicos de longa evolução sem risco clínico tendem à prioridade Não Urgente (Azul).
 
+### Critérios Operacionais e Sinais Vitais Obrigatórios (Complemento UPA Adulto)
+
+- **Temporalidade da queixa:**
+  - **Início abrupto:** segundos ou minutos;
+  - **Agudo:** entre 12 e 24 horas;
+  - **Recente:** surgimento nos últimos 7 dias.
+- **Tempo de triagem e reclassificação:** o tempo-alvo para realização da classificação de risco é de até **5 minutos** (idealmente em até 15 minutos da abertura da ficha). Pacientes que ultrapassarem o tempo-alvo de espera ou apresentarem alteração clínica devem ser **reclassificados**.
+- **Análise primária de risco imediato (parâmetros objetivos):**
+  - **Vias aéreas:** incapacidade de manter via aérea pérvia, estridor inspiratório ou expiratório;
+  - **Respiração:** esforço respiratório (batimento de asa de nariz, cianose de extremidades, uso de musculatura acessória), `FR < 10 ou >= 36 irpm` com incapacidade de falar;
+  - **Circulação:** ausência de pulso central por 5 segundos indica PCR; sinais de choque (`PAS <= 80 mmHg`, `FC >= 140 bpm` ou `<= 40 bpm`, pulso fino, palidez, sudorese, oligúria);
+  - **Parâmetros rápidos (adultos sem alteração hemodinâmica):** glicemia 70–130 mg/dL e PA ~120/80 mmHg -> tendem a **Verde**; paciente sem DM em tratamento com glicemia > 180 mg/dL (não jejum) ou PA < 90/60 mmHg ou > 160/90 mmHg (sem instabilidade) -> **Amarelo**.
+- **Sinais vitais de mensuração obrigatória na triagem:**
+  - **Pressão arterial:** idosos, hipertensos, diabéticos, obesos e queixas de cefaleia, vertigem ou relato de desmaio;
+  - **Glicemia capilar:** histórico de diabetes, queixas de vertigem ou relato de desmaio;
+  - **Frequência cardíaca:** cardiopatas, dor torácica, intoxicação exógena e convulsão;
+  - **Temperatura corporal:** nos fluxogramas com critério térmico ou a critério do classificador.
+
 ---
 
 ## 3. Fluxograma Geral de Decisão (Árvore de Classificação)
@@ -481,22 +499,31 @@ Critérios avaliados:
 ### [Adulto] DOR TORÁCICA
 
 #### VERMELHO
-- **1.** Sinais de choque- hipotensão ou Bradicardia, palidez acentuada, sudorese, pele fria, pulso fino, perfusão diminuída e alteração do nível de consciência.
+- **1.** Sinais de choque- hipotensão (`PAS <= 80 mmHg`) ou bradicardia (`FC <= 40 bpm`) ou taquicardia (`FC >= 150 bpm`), palidez acentuada, sudorese, pele fria, pulso fino, perfusão diminuída, oligúria e alteração do nível de consciência.
 - **2.** Trauma penetrante por arma branca e/ou fogo.
+- **3.** Respiração inadequada- `FR < 10 ou >= 36 irpm` com incapacidade de falar, cianose, letargia e/ou confusão mental.
+- **4.** Dor precordial típica com repercussão clínica imediata (dor intensa em aperto ou peso no meio do peito, irradiando para braço esquerdo, pescoço ou mandíbula, associada a sudorese e náuseas). *(Nota: se estável hemodinamicamente sem falência imediata, avaliar no mínimo como Laranja).*
 
 #### LARANJA
 - **1.** Dor intensa (7-10/10).
 - **2.** Dor precordial- Dor intensa em aperto ou peso no meio do peito, irradiando para o braço esquerdo, pescoço ou mandíbula. Pode-se associar ou não a sudorese, náuseas e vômitos. Dor intolerável.
 - **3.** Dispneia aguda- fôlego curto ou falta de ar súbita ou repentina piora de falta de ar crônica associada a baixa saturação e/ou uso de musculatura acessória.
 - **4.** Trauma torácico com falta de ar associado a baixa saturação e/ou uso de musculatura acessória.
+- **5.** Hemoptise ativa- sangramento ativo vermelho vivo em quantidade maior que uma colher de chá.
+- **6.** Pulso anormal (filiforme).
 
 #### AMARELO
 - **1.** Dor moderada (4-6/10)- dor suportável, mas intensa.
+- **2.** História cardíaca importante.
+- **3.** Dor pleurítica (dor aguda que piora com respiração profunda e tosse, sem dispneia grave).
+- **4.** Epistaxe ativa controlada por compressão direta.
+- **5.** Vômito persistente.
 
 #### VERDE
 - **1.** Dor leve (1-3/10) - Dor suportável.
 - **2.** Evento recente.
-- **3.** Dor pleurítica- dor em fincada localizada no peito que piora com respiração, tosse e ou espirro.
+- **3.** Dor pleurítica leve sem sinais de alarme ou dor de característica muscular (localizada, piora à palpação ou movimento do tronco/membros superiores).
+- **4.** Dificuldade para deglutir ou tosse produtiva sem sinais de gravidade.
 
 #### AZUL
 - **1.** Evento> 7 dias.
@@ -537,17 +564,23 @@ Critérios avaliados:
 - **1.** Obstrução de vias aéreas- Início súbito de grave dificuldade respiratória ou sintomas respiratórios prévios, presença de secreção, sangue, corpo estranho e edema de língua.
 - **2.** Sinais de choque- Hipotensão (PA sistólica ≤ 80mmHg), Taquicardia (FC ≥ 140bpm) ou Bradicardia (FC ≤ 40bpm), palidez acentuada, sudorese, pele fria, pulso fino, perfusão diminuída, irritabilidade, alteração do nível de consciência e oligúria; Letargia e/ou confusão mental e cianose.
 - **3.** Convulsionando.
+- **4.** Hipoglicemia grave- glicemia < 50 mg/dL com mudança de comportamento (agressividade, apatia, perda de consciência, crise convulsiva), sudorese intensa e necessidade de ajuda de terceiros.
+- **5.** Respiração inadequada- FR < 10 ou >= 36 irpm com incapacidade de falar, cianose, letargia e/ou confusão mental; FC <= 40 ou >= 150 bpm.
+- **6.** Sinais neurológicos focais (paresia, parestesia, disfasia, afasia, ataxia, distúrbio do equilíbrio) ou sinais de meningismo (rigidez de nuca, sinais de Lasègue e Kernig).
 
 #### LARANJA
-- **1.** Alteração súbita da consciência.
+- **1.** Alteração súbita da consciência (Glasgow 9–13).
 - **2.** Déficit neurológico agudo- qualquer perda de função neurológica que ocorreu nas últimas 24 hs: alteração ou perda de sensibilidade e retenção urinária.
 - **3.** Hipoglicemia- glicemia < 70 mg/dl.
+- **4.** Dor intensa (7–10/10).
 
 #### AMARELO
 - **1.** História de Hemoptise.
-- **2.** Erupção de vesículas disseminadas- erupção secretante ou bolhosa cobrindo 10% da superfície corporal.
+- **2.** Erupção de vesículas ou bolhas disseminadas (cobrindo >= 10% da superfície corporal).
 - **3.** Dor moderada (4-6/10).
 - **4.** Febre.
+- **5.** Petéquias e/ou equimoses, sudorese fria, imunossupressão conhecida ou história hematológica importante.
+- **6.** Sinais vitais alterados (`PAS > 220 ou PAD > 130 mmHg`, `PAS < 80 mmHg`, `FC < 40 ou > 150 bpm`, `FR < 10 ou > 36 irpm` — se houver repercussão hemodinâmica, elevar para Laranja/Vermelho).
 
 #### VERDE
 - **1.** Dor leve recente (1-3/10).
@@ -701,16 +734,22 @@ Critérios avaliados:
 #### VERMELHO
 - **1.** Obstrução de vias aéreas- Início súbito de grave dificuldade respiratória ou sintomas respiratórios prévios, presença de secreção, sangue, corpo estranho e edema de língua.
 - **2.** Alteração súbita da consciência (Escala de Glasgow < 8).
+- **3.** Sinais de choque (`PAS <= 80 mmHg`, `FC >= 140 bpm` ou `<= 40 bpm`, palidez, sudorese, pele fria, pulso fino, perfusão diminuída, oligúria).
+- **4.** Respiração inadequada (`FR < 10 ou >= 36 irpm` com incapacidade de falar, cianose, letargia/confusão) ou exaustão (tiragem intercostal / uso inadequado da musculatura acessória).
+- **5.** Saturação O2 < 85% ou início agudo após trauma.
 
 #### LARANJA
-- **1.** Alteração súbita da consciência (Escala de Glasgow 9 a 12).
-- **2.** Fadiga respiratória- uso inadequado da musculatura acessória.
-- **3.** Dispneia associado saturação <92%.
-- **4.** Taquipneia (respiração rápida e superficial) associado a falta de ar, cianose, tontura e dor torácica.
+- **1.** Alteração súbita da consciência (Escala de Glasgow 9 a 12) ou agitação/confusão mental/delírios.
+- **2.** Fadiga respiratória- uso inadequado da musculatura acessória ou incapacidade de falar sentenças.
+- **3.** Dispneia associado saturação < 92% (ou Saturação O2 entre 85% e 89%).
+- **4.** Taquipneia (respiração rápida e superficial) associado a falta de ar, cianose, tontura e dor cardíaca/torácica.
+- **5.** Estridor laríngeo ou frequência cardíaca irregular/alterada.
+- **6.** História respiratória importante (ex.: internação hospitalar anterior por problema respiratório grave).
 
 #### AMARELO
-- **1.** Dispneia associado ao esforço respiratório e saturação >92%.
-- **2.** Paciente com suplementação de O2 continuo com risco do desabastecimento.
+- **1.** Dispneia associado ao esforço respiratório e saturação >= 92% (ou Saturação O2 entre 90% e 94%).
+- **2.** Paciente com suplementação de O2 contínuo com risco de desabastecimento.
+- **3.** Alteração de temperatura (< 35 °C ou > 37,5 °C).
 
 #### VERDE
 - **1.** Rinorreia/coriza.
@@ -719,40 +758,45 @@ Critérios avaliados:
 - **4.** Dor de garganta.
 - **5.** Sintomas gripais.
 - **6.** Soluços.
-- **7.** Chiado.
+- **7.** Chiado ou história de chieira noturna.
 - **8.** Relato de Hemoptise.
+- **9.** Saturação O2 >= 95% e evento recente (< 7 dias).
 
 #### AZUL
 - **1.** Evento > 7 dias.
 
-### [Adulto] QUEIXAS URINÁRIAS
+### [Adulto] QUEIXAS URINÁRIAS / DOR TESTICULAR
 
 #### VERMELHO
 - **1.** Sinais de choque- Hipotensão ou Bradicardia, palidez acentuada, sudorese, pele fria, pulso fino, perfusão diminuída e alteração do nível de consciência.
 
 #### LARANJA
-- **1.** Priapismo- ereção peniana sustentada.
-- **2.** Dor intensa (7-10/10).
-- **3.** Sangramento uretral incontrolável.
+- **1.** Priapismo- ereção peniana sustentada e dolorosa.
+- **2.** Dor intensa (7-10/10) ou prostração, palidez cutânea ou sudorese.
+- **3.** Sangramento uretral incontrolável ou hematúria franca/com coágulos.
 - **4.** Trauma genital.
-- **5.** Retenção urinária aguda associada a dor intensa (7-10/10)
+- **5.** Retenção urinária aguda associada a dor intensa (7-10/10) ou com bexigoma.
 - **6.** Vítimas de violência sexual com sangramento ativo incontrolável.
+- **7.** Dor escrotal aguda (suspeita de torção testicular), gangrena de escroto ou celulite de escroto.
 
 #### AMARELO
-- **1.** Dor moderada (4-6/10) em baixo frente/ dorso/abdome/genital;
-- **2.** Disúria com febre.
+- **1.** Dor moderada (4-6/10) em baixo ventre/dorso/abdome/genital.
+- **2.** Disúria intensa com polaciúria e/ou febre ou alteração de temperatura (< 35 °C ou > 38,5 °C).
 - **3.** Hematúria.
 - **4.** Retenção urinária.
 - **5.** Sangramento uretral controlável.
 - **6.** Vítimas de violência sexual.
 - **7.** Exposição sexual desprotegida até 72 horas após exposição.
+- **8.** Vômito persistente.
 
 #### VERDE
-- **1.** Dor leve (1-3/10) < 7 dias.
+- **1.** Dor leve (1-3/10) < 7 dias (evento recente < 7 dias).
 - **2.** Disúria.
 - **3.** Sangramento vaginal leve (descartada gestação).
-- **4.** Presença de secreção uretral.
-- **5.** Exposição sexual desprotegida>72 horas após exposição.
+- **4.** Presença de secreção uretral (ou corrimento uretral amarelado e fétido).
+- **5.** Exposição sexual desprotegida > 72 horas após exposição.
+- **6.** Trauma superficial de escroto.
+- **7.** Troca de sonda obstruída.
 
 #### AZUL
 - **1.** Dor leve > 7 dias
@@ -787,6 +831,130 @@ Critérios avaliados:
 
 #### AZUL
 - **1.** Evento > 7 dias.
+
+### [Adulto] EXPOSIÇÃO A AGENTES QUÍMICOS
+
+#### VERMELHO
+- **1.** Estado mental alterado- desorientação em tempo/lugar/pessoa, incapacidade de cumprir ordens simples, rebaixamento do nível de consciência, letargia e/ou confusão mental.
+- **2.** Respiração inadequada- FR < 10 ou >= 36 irpm com incapacidade de falar, cianose, letargia/confusão mental; FC <= 40 ou >= 150 bpm.
+- **3.** Saturação O2 < 85%.
+- **4.** Edema facial ou edema de língua.
+- **5.** Sinais de choque- PAS <= 80 mmHg, FC >= 150 bpm ou <= 40 bpm, palidez acentuada, sudorese, pele fria, pulso fino, perfusão diminuída, alteração do nível de consciência e oligúria.
+- **6.** Convulsão ativa.
+- **7.** Risco de contaminação contínua.
+- **8.** Lesão ocular química aguda.
+
+#### LARANJA
+- **1.** Ingestão há menos de 6 horas sem sintomas.
+- **2.** Substância de alto risco de intoxicação.
+- **3.** Saturação O2 entre 85% e 89%.
+- **4.** Dor intensa (7-10/10).
+- **5.** História de inconsciência.
+- **6.** Estridor laríngeo ou dificuldade de falar.
+- **7.** História psiquiátrica importante.
+- **8.** Acidente perfurocortante com material biológico.
+
+#### AMARELO
+- **1.** Prurido e/ou irritação intensa.
+- **2.** Saturação O2 entre 90% e 94%.
+- **3.** Dor moderada (4-7/10).
+
+#### VERDE
+- **1.** Dor leve (1-4/10).
+- **2.** Saturação O2 >= 95%.
+- **3.** Alterações dérmicas locais.
+
+### [Adulto] PALPITAÇÕES
+
+#### VERMELHO
+- **1.** Respiração inadequada- FR < 10 ou >= 36 irpm com incapacidade de falar, cianose, letargia e/ou confusão mental; FC <= 40 ou >= 150 bpm.
+- **2.** Sinais de choque- PAS <= 80 mmHg, taquicardia (FC >= 140 bpm) ou bradicardia (FC <= 40 bpm), palidez acentuada, sudorese, pele fria, pulso fino, perfusão diminuída, irritabilidade, alteração do nível de consciência e oligúria.
+- **3.** Dor torácica associada às palpitações ou sinais de déficit neurológico agudo (paresia, parestesia, disfasia, afasia, ataxia, distúrbio do equilíbrio).
+
+#### LARANJA
+- **1.** Dispneia aguda- dificuldade para respirar de instalação súbita.
+- **2.** Pulso anormal (filiforme).
+- **3.** Dor intensa (7-10/10).
+- **4.** História de overdose ou envenenamento.
+
+#### AMARELO
+- **1.** Palpitação no momento (sem sinais de choque ou dor torácica).
+- **2.** História cardíaca importante.
+- **3.** História de inconsciência (perda da capacidade de permanecer alerta).
+
+#### VERDE
+- **1.** Evento recente (< 7 dias) sem sintomas agudos no momento.
+
+### [Adulto] QUEIXAS OTOLÓGICAS
+
+#### LARANJA
+- **1.** Alteração do estado mental (confusão mental, agitação, delírio).
+- **2.** Otorragia (sangramento pelo conduto auditivo externo).
+- **3.** Dor intensa (7-10/10).
+
+#### AMARELO
+- **1.** Dor moderada (4-7/10).
+
+#### VERDE
+- **1.** Dor leve (1-4/10).
+- **2.** Perda recente da audição.
+- **3.** Zumbidos.
+- **4.** Presença de corpo estranho.
+
+### [Adulto] TRAUMATISMO TORACOABDOMINAL
+
+#### VERMELHO
+- **1.** Sinais de choque- PAS <= 80 mmHg, FC >= 140 bpm ou <= 40 bpm, palidez acentuada, sudorese, pele fria, pulso fino, perfusão diminuída, irritabilidade, alteração do nível de consciência e oligúria.
+- **2.** Comprometimento/obstrução de vias aéreas- início súbito de grave dificuldade respiratória, presença de secreção, sangue, corpo estranho, edema de lábio/língua ou obstrução/deslocamento de traqueostomia.
+- **3.** Respiração inadequada- FR < 10 ou >= 36 irpm com incapacidade de falar, cianose, letargia/confusão mental; FC <= 40 ou >= 150 bpm.
+- **4.** Hemorragia sem controle, lesão de grandes vasos ou hemorragia grave (sangramento em jatos/esguichos a despeito de compressão, perda >= 1.500 mL, FC >= 120 bpm e PAS <= 70 mmHg, e/ou paciente em uso de anticoagulantes).
+
+#### LARANJA
+- **1.** Dor intensa (7-10/10).
+- **2.** Alteração do nível de consciência (Glasgow 9-13).
+- **3.** Dispneia aguda de instalação súbita.
+- **4.** Evisceração (extrusão de vísceras abdominais).
+- **5.** Grave mecanismo de trauma (desaceleração frontal/vertical rápida, penetração de projétil).
+
+#### AMARELO
+- **1.** Dor moderada (4-7/10).
+- **2.** Hemorragia controlável (sangramento ativo contido por compressão).
+
+#### VERDE
+- **1.** Dor leve (1-4/10).
+- **2.** Evento recente (< 7 dias).
+- **3.** Infecção ou inflamação local (edema, hiperemia, calor e rubor).
+
+### [Adulto] TRAUMAS
+
+#### VERMELHO
+- **1.** Sinais de choque- PAS <= 80 mmHg, FC >= 140 bpm ou <= 40 bpm, palidez acentuada, sudorese, pele fria, pulso fino, perfusão diminuída, irritabilidade, alteração do nível de consciência e oligúria.
+- **2.** Comprometimento/obstrução de vias aéreas.
+- **3.** Sinais de isquemia.
+- **4.** Fratura exposta.
+- **5.** Sinais neurológicos focais (paresia, parestesia, disfasia, afasia, ataxia, distúrbio do equilíbrio).
+
+#### LARANJA
+- **1.** Dor intensa (7-10/10).
+- **2.** Ferida com sangramento ativo.
+- **3.** Edema importante (++/4+).
+- **4.** Alterações respiratórias (FR < 10 ou >= 36 irpm com incapacidade de falar, cianose, letargia/confusão mental, FC <= 40 ou >= 150 bpm).
+- **5.** Incapacidade de andar.
+- **6.** Grave mecanismo de trauma (desaceleração frontal/vertical rápida, penetração de projétil).
+
+#### AMARELO
+- **1.** Dor moderada (4-7/10).
+- **2.** Ferimento sem sangramento ativo.
+- **3.** Deformidade em membros.
+- **4.** Cefaleia.
+- **5.** Vômito (se não puder excluir trauma craniano, ingestão de drogas ou doença de base).
+- **6.** Sem sinais de isquemia, mas com sinais flogísticos locais (edema, hiperemia, calor e rubor) ou limitação dos movimentos/função.
+
+#### VERDE
+- **1.** Dor leve (1-4/10).
+- **2.** Evento recente (< 7 dias).
+- **3.** Edema articular sem flogose, limitação leve dos movimentos e sem perda da função.
+
 ---
 
 ## 5. Fluxogramas por Queixa — Pacientes Pediátricos (até 13 anos, 11 meses e 29 dias)
@@ -941,7 +1109,10 @@ Critérios avaliados:
 
 #### VERDE
 - **1.** Tosse produtiva sem alterações respiratórias.
-- **2.** Sintomas gripais sem alterações respiratórias. AZU L 1. Rinorreia ou coriza sem alterações respiratórias.
+- **2.** Sintomas gripais sem alterações respiratórias.
+
+#### AZUL
+- **1.** Rinorreia ou coriza sem alterações respiratórias.
 
 ### [Pediatria] ALTERAÇÕES CARDÍACAS
 
