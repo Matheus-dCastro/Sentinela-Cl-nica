@@ -1,11 +1,3 @@
-"""Configuração central do ambiente (.env) compartilhada entre execução local e Colab.
-
-Alinhada com o repositório irmão `BioPose` para coexistência simultânea sem colisão
-de portas locais nem desperdício de VRAM / Compute Units no Google Colab Pro:
-- Sentinela-Cl-nica: Postgres 5432 | API 8000 | Streamlit 8501 | Colab Worker 8010
-- BioPose:           Postgres 5433 | API 8001 | Gradio 7860 / Streamlit 8502 | Colab Worker 8020
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -45,17 +37,6 @@ class SentinelaSettings(BaseSettings):
         description="Desativa retenção remota por padrão (conformidade LGPD em saúde).",
     )
 
-    # --- Portas locais (isoladas sem colisão com outros serviços locais, ex.: BioPose) ---
-    postgres_user: str = Field(default="sentinela", alias="POSTGRES_USER")
-    postgres_password: str = Field(default="sentinela", alias="POSTGRES_PASSWORD")
-    postgres_db: str = Field(default="sentinela", alias="POSTGRES_DB")
-    postgres_port: int = Field(default=5432, alias="POSTGRES_PORT")
-    api_port: int = Field(default=8000, alias="API_PORT")
-    streamlit_port: int = Field(default=8501, alias="STREAMLIT_PORT")
-    database_url: str = Field(
-        default="postgresql+psycopg://sentinela:sentinela@localhost:5432/sentinela",
-        alias="DATABASE_URL",
-    )
 
     # --- Worker Stateless no Google Colab Pro (GPU T4 / Túnel HTTPS) ---
     colab_worker_url: str = Field(default="", alias="COLAB_WORKER_URL")
@@ -63,7 +44,7 @@ class SentinelaSettings(BaseSettings):
     colab_worker_port: int = Field(
         default=8010,
         alias="COLAB_WORKER_PORT",
-        description="Porta 8010 dedicada ao Sentinela no Colab (coexiste com BioPose :8020).",
+        description="Porta 8010 dedicada ao Sentinela no Colab.",
     )
     colab_tunnel_provider: Literal["cloudflared", "ngrok"] = Field(
         default="cloudflared",
