@@ -75,7 +75,8 @@ INSERT INTO medicamentos (principio_ativo, apresentacao, quantidade_estoque, est
     ('loratadina',       'comprimido 10 mg',    90, 30),
     ('cloreto de sódio', 'bolsa 0,9% 500 mL',  180, 60),
     ('amoxicilina',      'cápsula 500 mg',       0, 60),
-    ('ceftriaxona',      'frasco-ampola 1 g',   12, 30);
+    ('ceftriaxona',      'frasco-ampola 1 g',   12, 30),
+    ('ácido acetilsalicílico', 'comprimido 100 mg', 100, 40);
 
 -- 30 dias de consumo, sempre com os mesmos valores.
 INSERT INTO consumo_medicamentos (medicamento_id, data, faixa_etaria, quantidade)
