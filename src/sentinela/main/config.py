@@ -37,6 +37,12 @@ class SentinelaSettings(BaseSettings):
         description="Desativa retenção remota por padrão (conformidade LGPD em saúde).",
     )
 
+    # --- Motor clínico da API real (uma das 3 arquiteturas da P3, ou o simulado) ---
+    motor: Literal["workflow_fixo", "multiagente", "agente_unico", "simulado"] = Field(
+        default="multiagente",
+        alias="MOTOR",
+        description="As três arquiteturas usam o RAG real (pgvector + Colab) e o Gemini.",
+    )
 
     # --- Banco único (PostgreSQL + pgvector) ---
     database_url: str = Field(
