@@ -12,6 +12,8 @@ services:
     volumes:
       - sentinela_pgdata:/var/lib/postgresql/data
       - ./init_pgvector.sql:/docker-entrypoint-initdb.d/10_init_pgvector.sql:ro
+      - ../src/sentinela/infrastructure/db/schema.sql:/docker-entrypoint-initdb.d/20_schema.sql:ro
+      - ../src/sentinela/infrastructure/db/seed.sql:/docker-entrypoint-initdb.d/30_seed.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sentinela} -d ${POSTGRES_DB:-sentinela}"]
       interval: 5s
