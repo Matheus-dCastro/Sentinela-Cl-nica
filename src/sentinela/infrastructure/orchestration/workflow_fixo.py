@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
-from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
@@ -12,6 +11,7 @@ from sentinela.application.ports import (
     HistoricoSegurancaSpecialistPort,
     TriagemVisaoSpecialistPort,
 )
+from sentinela.infrastructure.orchestration.checkpoint import criar_checkpointer_memoria
 from sentinela.infrastructure.orchestration.nodes import (
     NO_APOIO_FILA,
     NO_APROVACAO_HUMANA,
@@ -32,8 +32,9 @@ def build_workflow_fixo(
 ) -> CompiledStateGraph:
     """Monta o grafo: triagem -> segurança -> apoio/fila -> aprovação humana.
 
-    O checkpointer guarda o estado durante a pausa do HITL. Por padrão fica em memória;
-    para persistir entre processos, injete um checkpointer Postgres.
+    O checkpointer guarda o estado durante a pausa do HITL. Por padrão fica em memória,
+    com a allowlist de tipos da triagem; para persistir entre processos, injete um
+    checkpointer Postgres configurado com `criar_serializador()`.
     """
     nos = NosEspecialistas(triagem=triagem, seguranca=seguranca, apoio=apoio)
 
@@ -49,4 +50,4 @@ def build_workflow_fixo(
     grafo.add_edge(NO_APOIO_FILA, NO_APROVACAO_HUMANA)
     grafo.add_edge(NO_APROVACAO_HUMANA, END)
 
-    return grafo.compile(checkpointer=checkpointer or InMemorySaver())
+    return grafo.compile(checkpointer=checkpointer or criar_checkpointer_memoria())

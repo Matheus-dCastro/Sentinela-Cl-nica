@@ -27,7 +27,7 @@ NO_APOIO_FILA = "apoio_fila"
 NO_APROVACAO_HUMANA = "aprovacao_humana"
 
 
-def _exigir(state: TriagemState, chave: str) -> Any:
+def exigir(state: TriagemState, chave: str) -> Any:
     valor = state.get(chave)
     if valor is None:
         raise ValidacaoClinicaError(f"Estado da triagem sem '{chave}' ao executar o nó.")
@@ -44,7 +44,7 @@ class NosEspecialistas:
 
     def no_triagem(self, state: TriagemState) -> dict[str, Any]:
         classificacao = self.triagem.classificar(
-            _exigir(state, "ficha"),
+            exigir(state, "ficha"),
             image_bytes=state.get("image_bytes"),
             mime_type=state.get("mime_type") or "image/jpeg",
         )
@@ -52,16 +52,16 @@ class NosEspecialistas:
 
     def no_seguranca(self, state: TriagemState) -> dict[str, Any]:
         avaliacao = self.seguranca.analisar_seguranca(
-            _exigir(state, "ficha"),
-            _exigir(state, "classificacao"),
+            exigir(state, "ficha"),
+            exigir(state, "classificacao"),
         )
         return {"seguranca": avaliacao}
 
     def no_apoio_fila(self, state: TriagemState) -> dict[str, Any]:
         parecer = self.apoio.consolidar_parecer(
-            _exigir(state, "ficha"),
-            _exigir(state, "classificacao"),
-            _exigir(state, "seguranca"),
+            exigir(state, "ficha"),
+            exigir(state, "classificacao"),
+            exigir(state, "seguranca"),
         )
         return {"parecer": parecer, "status_hitl": parecer.status_hitl}
 
@@ -72,7 +72,7 @@ def no_aprovacao_humana(state: TriagemState) -> dict[str, Any]:
     Nada é gravado na fila aqui: o nó apenas registra a decisão humana e a proposta final.
     Decisões inválidas não encerram o fluxo; a proposta é reapresentada com o erro.
     """
-    parecer = _exigir(state, "parecer")
+    parecer = exigir(state, "parecer")
     proposta = PropostaHitl.from_parecer(parecer)
 
     while True:

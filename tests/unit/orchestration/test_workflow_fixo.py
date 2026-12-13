@@ -29,23 +29,10 @@ from sentinela.infrastructure.llm.specialists import (
 )
 from sentinela.infrastructure.orchestration import AcaoHitl, DecisaoHitl, build_workflow_fixo
 from sentinela.infrastructure.orchestration.nodes import NO_APROVACAO_HUMANA
-from sentinela.infrastructure.rag.chunking import carregar_chunks_normativos
-from sentinela.infrastructure.rag.colab_client import DeterministicHashEmbeddingAdapter
-from sentinela.infrastructure.rag.pgvector_repository import InMemoryNormativeRagRepository
-from sentinela.main.config import PROJECT_ROOT
 from tests.fakes import FakeClinicalMcp, FakeStructuredLlm
 
 PACIENTE = "[PACIENTE_1]"
 _threads = count(1)
-
-
-@pytest.fixture(scope="session")
-def rag() -> InMemoryNormativeRagRepository:
-    embedding = DeterministicHashEmbeddingAdapter()
-    repo = InMemoryNormativeRagRepository(embedding)
-    chunks = carregar_chunks_normativos(PROJECT_ROOT / "data" / "normas")
-    repo.upsert_chunks(chunks, embedding.embed_documents([c.conteudo for c in chunks]))
-    return repo
 
 
 @pytest.fixture

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import operator
 from enum import StrEnum
-from typing import Required, TypedDict
+from typing import Annotated, Literal, Required, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -12,6 +13,7 @@ from sentinela.domain.entities import (
     AvaliacaoSegurancaHistorico,
     ClassificacaoRiscoPreliminar,
     FichaTecnicaTriagem,
+    HistoricoPaciente,
     ParecerApoioClinico,
     PropostaFila,
 )
@@ -113,6 +115,16 @@ class PropostaHitl(BaseModel):
         )
 
 
+class RegistroRoteamento(BaseModel):
+    """Uma decisão do supervisor: para qual etapa seguir, quem decidiu e por quê."""
+
+    model_config = ConfigDict(frozen=True)
+
+    destino: str
+    origem: Literal["regra", "llm"]
+    motivo: str
+
+
 class TriagemState(TypedDict, total=False):
     """Estado que percorre os nós do grafo, acumulando o resultado de cada etapa."""
 
@@ -125,6 +137,10 @@ class TriagemState(TypedDict, total=False):
     classificacao: ClassificacaoRiscoPreliminar
     seguranca: AvaliacaoSegurancaHistorico
     parecer: ParecerApoioClinico
+
+    # Multiagente: histórico do paciente lido pelo supervisor e trilha das decisões de rota.
+    historico: HistoricoPaciente
+    roteamento: Annotated[list[RegistroRoteamento], operator.add]
 
     # Human-in-the-Loop.
     decisao_hitl: DecisaoHitl
