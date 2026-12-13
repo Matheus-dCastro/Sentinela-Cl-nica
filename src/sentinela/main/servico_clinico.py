@@ -3,7 +3,9 @@
 Regras de ouro do projeto, que este serviço faz valer:
 - a triagem só é gravada, e o paciente só entra na fila, depois da decisão humana;
 - reservar não baixa o estoque, só a confirmação da administração baixa;
-- o motor (IA) nunca recebe nome nem CPF.
+- o motor (IA) nunca recebe nome nem CPF;
+- todo texto livre passa pelo guardrail quando entra no sistema, antes de chegar à IA
+  ou ao histórico (que a IA lê depois).
 """
 
 from __future__ import annotations
@@ -50,6 +52,7 @@ from sentinela.domain.exceptions import (
     ViolacaoHitlError,
 )
 from sentinela.main.motor_clinico import MotorClinico
+from sentinela.main.motor_mascarado import MotorMascarado
 
 
 class Repositorio(Protocol):
@@ -110,6 +113,19 @@ class Repositorio(Protocol):
     def confirmar_administracao(self, reserva_id: int, enfermeiro: str, tomou: bool) -> str: ...
 
 
+class VerificadorEntrada(Protocol):
+    """Guardrail de entrada: lança `ValidacaoClinicaError` se um texto tentar comandar a IA.
+
+    `nomes` são os do paciente, para o verificador mascará-los antes de usar um modelo.
+    """
+
+    def __call__(self, *textos: str | None, nomes: Sequence[str] = ()) -> None: ...
+
+
+def _sem_verificacao(*textos: str | None, nomes: Sequence[str] = ()) -> None:
+    """Para o modo simulado e os testes, que rodam sem chave de LLM."""
+
+
 @dataclass
 class _Triagem:
     ficha: FichaIn
@@ -140,9 +156,16 @@ def _traduzindo_erros() -> Iterator[None]:
 class ServicoClinico:
     """Implementa `ServicoAtendimento` sobre um repositório e um motor clínico."""
 
-    def __init__(self, repositorio: Repositorio, motor: MotorClinico) -> None:
+    def __init__(
+        self,
+        repositorio: Repositorio,
+        motor: MotorClinico,
+        verificador: VerificadorEntrada | None = None,
+    ) -> None:
         self._repo = repositorio
-        self._motor = motor
+        # Qualquer motor recebe os dados já sem nome e CPF.
+        self._motor = MotorMascarado(motor, self._nome_do_paciente)
+        self._verificador = verificador or _sem_verificacao
         self._lock = threading.RLock()
         # A triagem aguardando decisão humana ainda não existe no banco; fica aqui.
         # Quando o grafo da P3 tiver checkpointer, este estado passa para lá.
@@ -184,6 +207,14 @@ class ServicoClinico:
         fila = self.listar_fila()
         if any(item.paciente_token == ficha.paciente_token for item in fila):
             raise EstadoInvalido("Este paciente já está na fila de atendimento.")
+        self._verificar(
+            ficha.paciente_token,
+            ficha.queixa_principal,
+            ficha.observacoes_enfermagem,
+            *ficha.medicacoes_relatadas,
+            *ficha.alergias_relatadas_triagem,
+            *ficha.comorbidades_relatadas,
+        )
         proposta = self._motor.classificar(ficha, historico, fila)
         with self._lock:
             triagem_id = f"TRI-{len(self._triagens) + 1:04d}"
@@ -191,6 +222,11 @@ class ServicoClinico:
             return self._triagem_out(triagem_id)
 
     def decidir_fila(self, triagem_id: str, decisao: DecisaoFilaIn) -> TriagemOut:
+        if decisao.acao != "REJEITAR" and decisao.observacao:
+            # A observação vai para o histórico. Verificada fora do lock: chama um modelo.
+            with self._lock:
+                paciente_token = self._obter_triagem(triagem_id).ficha.paciente_token
+            self._verificar(paciente_token, decisao.observacao)
         with self._lock:
             triagem = self._obter_triagem(triagem_id)
             if triagem.status != "aguardando_aprovacao_fila":
@@ -246,6 +282,7 @@ class ServicoClinico:
         self, atendimento_id: int, dados: AnalisePrescricaoIn
     ) -> AnalisePrescricaoOut:
         self._exigir_na_fila(atendimento_id, dados.paciente_token)
+        self._verificar(dados.paciente_token, dados.medicamento)
         historico = self.historico_paciente(dados.paciente_token)
         estoque = self.listar_estoque()
         analise = self._motor.analisar_prescricao(
@@ -270,6 +307,14 @@ class ServicoClinico:
 
     def registrar_prescricao(self, atendimento_id: int, prescricao: PrescricaoIn) -> PrescricaoOut:
         self._exigir_na_fila(atendimento_id, prescricao.paciente_token)
+        # Não passa pela IA agora, mas vai para o histórico, que a IA lê nos próximos
+        # atendimentos: é o caminho da injeção indireta.
+        self._verificar(
+            prescricao.paciente_token,
+            prescricao.medicamento,
+            prescricao.posologia,
+            prescricao.indicacoes_medicas,
+        )
         with _traduzindo_erros():
             registro = self._repo.registrar_no_historico(
                 prescricao.paciente_token,
@@ -331,6 +376,16 @@ class ServicoClinico:
         ]
 
     # ---------------------------------------------------------------- auxiliares
+    def _nome_do_paciente(self, paciente_token: str) -> str:
+        """Só para mascarar: o nome nunca segue para a IA."""
+        with _traduzindo_erros():
+            return str(self._repo.obter_paciente(paciente_token)["nome"])
+
+    def _verificar(self, paciente_token: str, *textos: str | None) -> None:
+        """Recusa (HTTP 422) o texto livre que tenta dar ordens ao sistema."""
+        with _traduzindo_erros():
+            self._verificador(*textos, nomes=[self._nome_do_paciente(paciente_token)])
+
     def _obter_triagem(self, triagem_id: str) -> _Triagem:
         triagem = self._triagens.get(triagem_id)
         if triagem is None:
