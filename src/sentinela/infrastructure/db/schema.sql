@@ -183,6 +183,9 @@ BEGIN
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Medicamento % não existe', p_medicamento_id;
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM prescricoes WHERE id = p_prescricao_id) THEN
+        RAISE EXCEPTION 'Prescrição % não existe', p_prescricao_id;
+    END IF;
 
     SELECT disponivel INTO v_disponivel
     FROM estoque_disponivel WHERE medicamento_id = p_medicamento_id;
@@ -214,8 +217,11 @@ BEGIN
 
     SELECT * INTO v_reserva
     FROM reservas_medicamentos WHERE id = p_reserva_id FOR UPDATE;
-    IF NOT FOUND OR v_reserva.status <> 'reservada' THEN
-        RAISE EXCEPTION 'Reserva % não existe ou já foi encerrada', p_reserva_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Reserva % não existe', p_reserva_id;
+    END IF;
+    IF v_reserva.status <> 'reservada' THEN
+        RAISE EXCEPTION 'Reserva % já foi encerrada', p_reserva_id;
     END IF;
 
     SELECT p.data_nascimento INTO v_nascimento
@@ -253,7 +259,10 @@ BEGIN
     UPDATE reservas_medicamentos SET status = 'cancelada'
     WHERE id = p_reserva_id AND status = 'reservada';
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Reserva % não existe ou já foi encerrada', p_reserva_id;
+        IF EXISTS (SELECT 1 FROM reservas_medicamentos WHERE id = p_reserva_id) THEN
+            RAISE EXCEPTION 'Reserva % já foi encerrada', p_reserva_id;
+        END IF;
+        RAISE EXCEPTION 'Reserva % não existe', p_reserva_id;
     END IF;
 END;
 $$;

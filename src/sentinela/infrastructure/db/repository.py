@@ -288,6 +288,18 @@ class RepositorioClinico:
                 (valor,),
             ).fetchall()
 
+    def obter_paciente(self, paciente_token: str) -> dict[str, Any]:
+        """Código, nome e nascimento. Para a tela do profissional, nunca para a IA."""
+        with self._leitura() as conn:
+            paciente = conn.execute(
+                "SELECT token AS paciente_token, nome, data_nascimento "
+                "FROM pacientes WHERE token = %s",
+                (paciente_token,),
+            ).fetchone()
+        if paciente is None:
+            raise FerramentaMcpError(f"Paciente não encontrado: {paciente_token}")
+        return paciente
+
     def consultar_historico(self, paciente_token: str) -> tuple[HistoricoPaciente, str]:
         """Devolve o histórico e o `alergias_status` do paciente."""
         with self._leitura() as conn:
