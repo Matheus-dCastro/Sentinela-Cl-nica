@@ -506,6 +506,30 @@ def test_prescricao_aparece_para_a_farmacia_ate_ser_tratada(client: TestClient) 
     assert client.get("/prescricoes/sem-reserva").json() == []
 
 
+def test_analise_da_farmacia_sugere_o_mesmo_substituto_do_medico(client: TestClient) -> None:
+    corpo = _entrar_na_fila(client, "PAC-0001")
+    do_medico = _analisar(client, corpo["atendimento_id"], "PAC-0001", "amoxicilina")
+    prescricao = _prescrever(client, corpo["atendimento_id"], "PAC-0001", "amoxicilina")
+
+    # o paciente já saiu da fila e a farmácia ainda recebe a mesma análise
+    da_farmacia = client.get(f"/prescricoes/{prescricao['prescricao_id']}/analise")
+    assert da_farmacia.status_code == 200
+    assert da_farmacia.json() == do_medico
+    assert da_farmacia.json()["substitutos_sugeridos"] == ["azitromicina"]
+
+
+def test_analise_da_farmacia_de_prescricao_ja_tratada_retorna_404(client: TestClient) -> None:
+    assert client.get("/prescricoes/999/analise").status_code == 404
+    corpo = _entrar_na_fila(client)
+    prescricao = _prescrever(client, corpo["atendimento_id"], "PAC-0002", "paracetamol")
+    client.post(
+        f"/prescricoes/{prescricao['prescricao_id']}/reserva",
+        json={"medicamento_id": prescricao["medicamento_id"], "aprovado_por": MED},
+    )
+    resposta = client.get(f"/prescricoes/{prescricao['prescricao_id']}/analise")
+    assert resposta.status_code == 404
+
+
 def test_reservas_aguardando_administracao_somem_depois_de_administradas(
     client: TestClient,
 ) -> None:

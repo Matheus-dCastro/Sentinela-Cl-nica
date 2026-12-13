@@ -253,6 +253,21 @@ class ServicoClinico:
         )
         return analise
 
+    def analisar_reserva(self, prescricao_id: int) -> AnalisePrescricaoOut:
+        """Mesma análise do médico, para o farmacêutico: parte de uma prescrição já gravada."""
+        prescricao = next(
+            (p for p in self.prescricoes_sem_reserva() if p.prescricao_id == prescricao_id),
+            None,
+        )
+        if prescricao is None:
+            raise NaoEncontrado(f"Prescrição {prescricao_id} não está aguardando reserva.")
+        return self._motor.analisar_prescricao(
+            prescricao.atendimento_id,
+            prescricao.medicamento,
+            self.historico_paciente(prescricao.paciente_token),
+            self.listar_estoque(),
+        )
+
     def registrar_prescricao(self, atendimento_id: int, prescricao: PrescricaoIn) -> PrescricaoOut:
         self._exigir_na_fila(atendimento_id, prescricao.paciente_token)
         with _traduzindo_erros():

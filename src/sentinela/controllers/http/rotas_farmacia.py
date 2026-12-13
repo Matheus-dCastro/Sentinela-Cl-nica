@@ -58,6 +58,16 @@ def prescricoes_sem_reserva(servico: Servico) -> list[PrescricaoPendenteOut]:
     return servico.prescricoes_sem_reserva()
 
 
+@router.get(
+    "/prescricoes/{prescricao_id}/analise",
+    response_model=AnalisePrescricaoOut,
+    responses=_ERROS,
+)
+def analisar_reserva(prescricao_id: int, servico: Servico) -> AnalisePrescricaoOut:
+    """Alertas, substitutos e reserva proposta de uma prescrição aguardando a farmácia."""
+    return servico.analisar_reserva(prescricao_id)
+
+
 @router.get("/reservas", response_model=list[ReservaDetalheOut])
 def listar_reservas(
     servico: Servico, status: StatusReserva = "reservada"
