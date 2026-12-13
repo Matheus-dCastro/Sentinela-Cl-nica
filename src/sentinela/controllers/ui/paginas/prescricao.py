@@ -82,9 +82,10 @@ def _escolher_medicamento(cliente: ClienteApi) -> str:
 
 def _analisar(cliente: ClienteApi, item: dict[str, Any], medicamento: str, chave: Any) -> None:
     try:
-        dados = cliente.analisar_prescricao(
-            item["atendimento_id"], item["paciente_token"], medicamento
-        )
+        with st.spinner("Analisando a prescrição..."):
+            dados = cliente.analisar_prescricao(
+                item["atendimento_id"], item["paciente_token"], medicamento
+            )
     except ErroApi as erro:
         mostrar_erro(erro)
         st.session_state.pop("analise_prescricao", None)

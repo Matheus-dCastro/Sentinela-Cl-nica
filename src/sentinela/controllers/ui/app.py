@@ -2,7 +2,9 @@
 
 Executar, com a API no ar:
     streamlit run src/sentinela/controllers/ui/app.py
-A URL da API vem de SENTINELA_API_URL (padrão: http://localhost:8000).
+A URL da API vem de SENTINELA_API_URL (padrão: http://localhost:8000) e o tempo máximo de
+espera por uma resposta, de SENTINELA_API_TIMEOUT em segundos (padrão: 120, porque a análise
+da IA pode demorar).
 """
 
 from __future__ import annotations
@@ -25,7 +27,10 @@ ABAS = (
 
 @st.cache_resource
 def _cliente_padrao() -> ClienteApi:
-    return ClienteApi.desde_url(os.environ.get("SENTINELA_API_URL", "http://localhost:8000"))
+    return ClienteApi.desde_url(
+        os.environ.get("SENTINELA_API_URL", "http://localhost:8000"),
+        timeout=float(os.environ.get("SENTINELA_API_TIMEOUT", "120")),
+    )
 
 
 def _barra_lateral(cliente: ClienteApi, modo: str) -> None:

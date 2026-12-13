@@ -110,3 +110,19 @@ def test_painel_de_estoque_destaca_itens_abaixo_do_minimo(tela: AppTest) -> None
     assert linha["Situação"] == "⚠️ abaixo do mínimo"
     assert {"Cobertura (dias)", "Consumo 30d · adultos", "Disponível"} <= set(tabela.columns)
     assert len(tabela) == 13
+
+
+def test_analise_da_farmacia_e_pedida_uma_vez_so_por_prescricao(
+    api: TestClient, tela: AppTest, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    prescrever(api, "PAC-0002", "paracetamol")
+    cliente = tela.session_state["cliente_api"]
+    pedidos: list[int] = []
+    original = cliente.analisar_reserva
+    monkeypatch.setattr(
+        cliente, "analisar_reserva", lambda pid: pedidos.append(pid) or original(pid)
+    )
+    tela.run()
+    tela.number_input(key="qtd_reserva_1").set_value(2).run()
+    tela.text_input(key="farmaceutico").input("farm. Carla").run()
+    assert pedidos == [1]

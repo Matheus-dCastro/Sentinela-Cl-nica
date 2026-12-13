@@ -172,7 +172,8 @@ def _formulario_ficha(cliente: ClienteApi, paciente: dict[str, Any]) -> None:
         "medicacoes_relatadas": _linhas(medicacoes),
     }
     try:
-        st.session_state["triagem_pendente"] = cliente.iniciar_triagem(ficha)
+        with st.spinner("Analisando a ficha..."):
+            st.session_state["triagem_pendente"] = cliente.iniciar_triagem(ficha)
     except ErroApi as erro:
         mostrar_erro(erro)
     else:

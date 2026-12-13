@@ -63,10 +63,8 @@ def _reservas(
             "Escolha abaixo um item do estoque como substituto, depois de falar com o médico."
         )
 
-    try:
-        analise = cliente.analisar_reserva(pid)
-    except ErroApi as erro:
-        mostrar_erro(erro)
+    analise = _analise(cliente, pid)
+    if analise is None:
         return
     mostrar_alertas(analise["alertas"])
     if analise["substitutos_sugeridos"]:
@@ -109,6 +107,19 @@ def _reservas(
         )
     else:
         _aprovar(cliente, prescricao, item, int(quantidade), farmaceutico)
+
+
+def _analise(cliente: ClienteApi, prescricao_id: int) -> dict[str, Any] | None:
+    """Análise da prescrição, pedida uma vez só: a tela reexecuta a cada clique e a IA demora."""
+    analises: dict[int, dict[str, Any]] = st.session_state.setdefault("analises_reserva", {})
+    if prescricao_id not in analises:
+        try:
+            with st.spinner("Analisando a prescrição..."):
+                analises[prescricao_id] = cliente.analisar_reserva(prescricao_id)
+        except ErroApi as erro:
+            mostrar_erro(erro)
+            return None
+    return analises[prescricao_id]
 
 
 def _aprovar(
