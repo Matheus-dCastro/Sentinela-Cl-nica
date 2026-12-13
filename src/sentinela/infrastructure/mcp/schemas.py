@@ -31,6 +31,34 @@ class ItemEstoque(BaseModel):
     dias_de_cobertura: float | None
 
 
+class Prescricao(BaseModel):
+    medicamento: str
+    posologia: str = ""
+
+
+class RegistroResposta(BaseModel):
+    atendimento_id: int | None
+    prescricao_ids: list[int]
+
+
+class ItemFila(BaseModel):
+    atendimento_id: int
+    paciente_token: str
+    cor: str
+    posicao: int
+    tempo_espera_minutos: int
+    vulnerabilidade: str
+
+
+class FilaResposta(BaseModel):
+    fila: list[ItemFila]
+
+
+class ReservaResposta(BaseModel):
+    reserva_id: int
+    status: Literal["reservada", "administrada", "cancelada"]
+
+
 class EstoqueResposta(BaseModel):
     periodo_dias: int
     medicamentos: list[ItemEstoque]
