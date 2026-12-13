@@ -362,6 +362,10 @@ class RepositorioEmMemoria:
                 self._prescricoes[prescricao_id] = {
                     "atendimento_id": atendimento_id,
                     "medicamento_id": medicamento_id,
+                    "descricao": nome,
+                    "posologia": prescricao.get("posologia", ""),
+                    "prescrito_por": profissional,
+                    "criado_em": datetime.now(UTC),
                 }
                 ids.append(prescricao_id)
 
@@ -426,6 +430,8 @@ class RepositorioEmMemoria:
                 "medicamento_id": medicamento_id,
                 "quantidade": quantidade,
                 "status": "reservada",
+                "aprovado_por": aprovado_por,
+                "criado_em": datetime.now(UTC),
             }
             return reserva_id
 
@@ -449,6 +455,53 @@ class RepositorioEmMemoria:
                 medicamento["consumo"][faixa] += reserva["quantidade"]
             reserva["status"] = "administrada"
             return "administrada"
+
+    def listar_prescricoes_sem_reserva(self) -> list[dict[str, Any]]:
+        with self._lock:
+            tratadas = {r["prescricao_id"] for r in self._reservas.values()}
+            return [
+                {
+                    "prescricao_id": prescricao_id,
+                    "atendimento_id": pr["atendimento_id"],
+                    "paciente_token": self._atendimentos[pr["atendimento_id"]]["paciente_token"],
+                    "medicamento": pr["descricao"],
+                    "posologia": pr["posologia"],
+                    "prescrito_por": pr["prescrito_por"],
+                    "medicamento_id": pr["medicamento_id"],
+                    "criado_em": pr["criado_em"],
+                }
+                for prescricao_id, pr in sorted(self._prescricoes.items())
+                if prescricao_id not in tratadas
+            ]
+
+    def listar_reservas(self, status: str = "reservada") -> list[dict[str, Any]]:
+        if status not in ("reservada", "administrada", "cancelada"):
+            raise FerramentaMcpError(f"Status de reserva inválido: {status}")
+        with self._lock:
+            linhas = []
+            for reserva_id, r in sorted(self._reservas.items()):
+                if r["status"] != status:
+                    continue
+                pr = self._prescricoes[r["prescricao_id"]]
+                med = self._medicamentos[r["medicamento_id"]]
+                token = self._atendimentos[pr["atendimento_id"]]["paciente_token"]
+                linhas.append(
+                    {
+                        "reserva_id": reserva_id,
+                        "prescricao_id": r["prescricao_id"],
+                        "paciente_token": token,
+                        "medicamento_id": r["medicamento_id"],
+                        "medicamento": med["principio_ativo"],
+                        "apresentacao": med["apresentacao"],
+                        "quantidade": r["quantidade"],
+                        "status": r["status"],
+                        "aprovado_por": r["aprovado_por"],
+                        "medicamento_prescrito": pr["descricao"],
+                        "posologia": pr["posologia"],
+                        "criado_em": r["criado_em"],
+                    }
+                )
+            return linhas
 
     def consultar_estoque(
         self, principio_ativo: str | None = None, dias: int = 30

@@ -30,7 +30,9 @@ from sentinela.controllers.http.schemas import (
     PacienteResumoOut,
     PrescricaoIn,
     PrescricaoOut,
+    PrescricaoPendenteOut,
     PropostaFilaOut,
+    ReservaDetalheOut,
     ReservaOut,
     StatusTriagem,
     TriagemOut,
@@ -100,6 +102,10 @@ class Repositorio(Protocol):
     def reservar_medicamento(
         self, prescricao_id: int, medicamento_id: int, quantidade: int, aprovado_por: str
     ) -> int: ...
+
+    def listar_prescricoes_sem_reserva(self) -> list[dict[str, Any]]: ...
+
+    def listar_reservas(self, status: str = "reservada") -> list[dict[str, Any]]: ...
 
     def confirmar_administracao(self, reserva_id: int, enfermeiro: str, tomou: bool) -> str: ...
 
@@ -282,6 +288,16 @@ class ServicoClinico:
                 prescricao_id, dados.medicamento_id, dados.quantidade, dados.aprovado_por
             )
         return ReservaOut(reserva_id=reserva_id, status="reservada")
+
+    def prescricoes_sem_reserva(self) -> list[PrescricaoPendenteOut]:
+        with _traduzindo_erros():
+            linhas = self._repo.listar_prescricoes_sem_reserva()
+        return [PrescricaoPendenteOut(**linha) for linha in linhas]
+
+    def listar_reservas(self, status: str = "reservada") -> list[ReservaDetalheOut]:
+        with _traduzindo_erros():
+            linhas = self._repo.listar_reservas(status)
+        return [ReservaDetalheOut(**linha) for linha in linhas]
 
     # ----------------------------------------------- fase 3: administração e estoque
     def confirmar_administracao(self, reserva_id: int, dados: AdministracaoIn) -> ReservaOut:

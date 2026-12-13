@@ -485,6 +485,84 @@ def test_medicamento_fora_do_cadastro_nao_tem_reserva_proposta(client: TestClien
     assert prescricao["medicamento_id"] is None
 
 
+# ---------------------------------------------------- listas para farmácia e administração
+def test_prescricao_aparece_para_a_farmacia_ate_ser_tratada(client: TestClient) -> None:
+    assert client.get("/prescricoes/sem-reserva").json() == []
+    corpo = _entrar_na_fila(client)
+    prescricao = _prescrever(client, corpo["atendimento_id"], "PAC-0002", "paracetamol")
+
+    pendentes = client.get("/prescricoes/sem-reserva").json()
+    assert len(pendentes) == 1
+    assert pendentes[0]["prescricao_id"] == prescricao["prescricao_id"]
+    assert pendentes[0]["paciente_token"] == "PAC-0002"
+    assert pendentes[0]["medicamento"] == "paracetamol"
+    assert pendentes[0]["posologia"] == "1 comprimido de 8/8h"
+    assert pendentes[0]["prescrito_por"] == MED
+
+    client.post(
+        f"/prescricoes/{prescricao['prescricao_id']}/reserva",
+        json={"medicamento_id": prescricao["medicamento_id"], "aprovado_por": MED},
+    )
+    assert client.get("/prescricoes/sem-reserva").json() == []
+
+
+def test_reservas_aguardando_administracao_somem_depois_de_administradas(
+    client: TestClient,
+) -> None:
+    corpo = _entrar_na_fila(client)
+    prescricao = _prescrever(client, corpo["atendimento_id"], "PAC-0002", "paracetamol")
+    reserva_id = client.post(
+        f"/prescricoes/{prescricao['prescricao_id']}/reserva",
+        json={"medicamento_id": prescricao["medicamento_id"], "quantidade": 3, "aprovado_por": MED},
+    ).json()["reserva_id"]
+
+    pendentes = client.get("/reservas").json()
+    assert [r["reserva_id"] for r in pendentes] == [reserva_id]
+    assert pendentes[0]["paciente_token"] == "PAC-0002"
+    assert pendentes[0]["medicamento"] == "paracetamol"
+    assert pendentes[0]["apresentacao"] == "comprimido 500 mg"
+    assert pendentes[0]["quantidade"] == 3
+    assert pendentes[0]["aprovado_por"] == MED
+    assert pendentes[0]["status"] == "reservada"
+
+    client.post(f"/reservas/{reserva_id}/administracao", json={"enfermeiro": ENF})
+    assert client.get("/reservas").json() == []
+    administradas = client.get("/reservas", params={"status": "administrada"}).json()
+    assert [r["reserva_id"] for r in administradas] == [reserva_id]
+
+
+def test_reserva_cancelada_lista_no_status_cancelada(client: TestClient) -> None:
+    corpo = _entrar_na_fila(client)
+    prescricao = _prescrever(client, corpo["atendimento_id"], "PAC-0002", "dipirona")
+    reserva_id = client.post(
+        f"/prescricoes/{prescricao['prescricao_id']}/reserva",
+        json={"medicamento_id": prescricao["medicamento_id"], "aprovado_por": MED},
+    ).json()["reserva_id"]
+    client.post(f"/reservas/{reserva_id}/administracao", json={"enfermeiro": ENF, "tomou": False})
+    assert client.get("/reservas").json() == []
+    canceladas = client.get("/reservas", params={"status": "cancelada"}).json()
+    assert [r["reserva_id"] for r in canceladas] == [reserva_id]
+    # prescrição já tratada não volta para a fila da farmácia
+    assert client.get("/prescricoes/sem-reserva").json() == []
+
+
+def test_reserva_com_substituto_mostra_o_prescrito_e_o_reservado(client: TestClient) -> None:
+    corpo = _entrar_na_fila(client, "PAC-0001")
+    prescricao = _prescrever(client, corpo["atendimento_id"], "PAC-0001", "amoxicilina")
+    azitro = _estoque(client, "azitromicina")["medicamento_id"]
+    client.post(
+        f"/prescricoes/{prescricao['prescricao_id']}/reserva",
+        json={"medicamento_id": azitro, "aprovado_por": MED},
+    )
+    reserva = client.get("/reservas").json()[0]
+    assert reserva["medicamento_prescrito"] == "amoxicilina"
+    assert reserva["medicamento"] == "azitromicina"
+
+
+def test_status_de_reserva_invalido_retorna_422(client: TestClient) -> None:
+    assert client.get("/reservas", params={"status": "qualquer"}).status_code == 422
+
+
 # ------------------------------------------------------------------------- estoque
 def test_estoque_traz_consumo_e_cobertura(client: TestClient) -> None:
     item = _estoque(client, "paracetamol")

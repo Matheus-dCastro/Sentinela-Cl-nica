@@ -28,6 +28,8 @@ from sentinela.controllers.http.schemas import (
     PacienteResumoOut,
     PrescricaoIn,
     PrescricaoOut,
+    PrescricaoPendenteOut,
+    ReservaDetalheOut,
     ReservaOut,
     TriagemOut,
 )
@@ -74,7 +76,11 @@ class ServicoAtendimento(Protocol):
         self, atendimento_id: int, prescricao: PrescricaoIn
     ) -> PrescricaoOut: ...
 
+    def prescricoes_sem_reserva(self) -> list[PrescricaoPendenteOut]: ...
+
     def aprovar_reserva(self, prescricao_id: int, dados: AprovarReservaIn) -> ReservaOut: ...
+
+    def listar_reservas(self, status: str = "reservada") -> list[ReservaDetalheOut]: ...
 
     def confirmar_administracao(self, reserva_id: int, dados: AdministracaoIn) -> ReservaOut: ...
 

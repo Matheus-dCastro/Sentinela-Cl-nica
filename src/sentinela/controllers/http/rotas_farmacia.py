@@ -15,7 +15,10 @@ from sentinela.controllers.http.schemas import (
     EstoqueItemOut,
     PrescricaoIn,
     PrescricaoOut,
+    PrescricaoPendenteOut,
+    ReservaDetalheOut,
     ReservaOut,
+    StatusReserva,
 )
 from sentinela.controllers.http.servico import Servico
 
@@ -47,6 +50,20 @@ def registrar_prescricao(
 ) -> PrescricaoOut:
     """Grava a prescrição confirmada pelo médico. O paciente sai da fila."""
     return servico.registrar_prescricao(atendimento_id, prescricao)
+
+
+@router.get("/prescricoes/sem-reserva", response_model=list[PrescricaoPendenteOut])
+def prescricoes_sem_reserva(servico: Servico) -> list[PrescricaoPendenteOut]:
+    """Prescrições que a farmácia ainda precisa tratar (aba do farmacêutico)."""
+    return servico.prescricoes_sem_reserva()
+
+
+@router.get("/reservas", response_model=list[ReservaDetalheOut])
+def listar_reservas(
+    servico: Servico, status: StatusReserva = "reservada"
+) -> list[ReservaDetalheOut]:
+    """Reservas por status. O padrão, `reservada`, é o que aguarda administração."""
+    return servico.listar_reservas(status)
 
 
 @router.post(
