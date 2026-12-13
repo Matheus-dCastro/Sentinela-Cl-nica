@@ -38,6 +38,12 @@ class SentinelaSettings(BaseSettings):
     )
 
 
+    # --- Banco único (PostgreSQL + pgvector) ---
+    database_url: str = Field(
+        default="postgresql+psycopg://sentinela:sentinela@localhost:5432/sentinela",
+        alias="DATABASE_URL",
+    )
+
     # --- Worker Stateless no Google Colab Pro (GPU T4 / Túnel HTTPS) ---
     colab_worker_url: str = Field(default="", alias="COLAB_WORKER_URL")
     colab_api_key: str = Field(default="", alias="COLAB_API_KEY")

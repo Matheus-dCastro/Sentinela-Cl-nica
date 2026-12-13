@@ -144,7 +144,6 @@ class GeminiClinicalAdapter(ClinicalVisionPort, StructuredLlmPort):
                 f"MIME type '{mime_type}' inválido ou não permitido. Permitidos: {permitidos}."
             )
 
-        # Codificação estritamente em memória RAM (conformidade LGPD: zero escrita em disco).
         b64_str = base64.b64encode(image_bytes).decode("utf-8")
         return [
             {"type": "text", "text": texto_prompt},
@@ -202,7 +201,7 @@ class GeminiClinicalAdapter(ClinicalVisionPort, StructuredLlmPort):
                     "mime_type": "application/json",
                     "schema": schema_cls.model_json_schema(),
                 },
-                store=False,  # Privacidade LGPD: nao retem dados clinicos no servidor
+                store=False,
             )
         except ExtracaoVisaoError:
             raise

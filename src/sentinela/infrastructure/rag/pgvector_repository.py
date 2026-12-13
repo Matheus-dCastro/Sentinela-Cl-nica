@@ -33,7 +33,6 @@ from sentinela.domain.value_objects.triagem import (
 )
 from sentinela.infrastructure.rag.chunking import DocumentoNormativoChunk
 
-# Alias semântico compatível com contratos de validação clínica.
 ValidacaoClinicaError = ConsultaRagInvalidaError
 
 _SAFE_IDENTIFIER_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
@@ -124,7 +123,6 @@ class PgVectorNormativeRepository(NormativeRagPort):
             try:
                 register_vector(conn)
             except psycopg.Error:
-                # Caso a extensão ainda esteja sendo inicializada em ensure_schema().
                 conn.rollback()
         return conn
 

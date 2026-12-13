@@ -9,6 +9,9 @@ from sentinela.application.ports.rag_ports import (
 from sentinela.application.ports.specialists_ports import (
     ApoioClinicoFilaAgendaSpecialistPort,
     HistoricoSegurancaSpecialistPort,
+    MedicamentosSpecialistPort,
+    SegurancaParecerSpecialistPort,
+    TriagemFilaSpecialistPort,
     TriagemVisaoSpecialistPort,
 )
 from sentinela.application.ports.vision_llm_ports import ClinicalVisionPort
@@ -20,6 +23,9 @@ __all__ = [
     "ColabVisionPreprocessPort",
     "EmbeddingProviderPort",
     "HistoricoSegurancaSpecialistPort",
+    "MedicamentosSpecialistPort",
     "NormativeRagPort",
+    "SegurancaParecerSpecialistPort",
+    "TriagemFilaSpecialistPort",
     "TriagemVisaoSpecialistPort",
 ]

@@ -29,7 +29,6 @@ from sentinela.domain.exceptions import (
 if TYPE_CHECKING:
     from sentinela.main.config import SentinelaSettings
 
-# Aliases semânticos compatíveis com contratos externos e testes.
 ValidacaoClinicaError = ConsultaRagInvalidaError
 WorkerColabIndisponivelError = ColabWorkerIndisponivelError
 
@@ -397,8 +396,6 @@ class DeterministicHashEmbeddingAdapter(EmbeddingProviderPort):
         return resultado
 
     def _vetorizar_texto(self, text: str) -> list[float]:
-        # Ignora a linha de prefixo contextual padrão caso presente para focar no léxico clínico,
-        # mas mantém os termos do cabeçalho com peso reduzido para desempate contextual.
         nfkd = unicodedata.normalize("NFKD", text)
         limpo = "".join(ch for ch in nfkd if not unicodedata.combining(ch)).lower()
 
@@ -406,17 +403,14 @@ class DeterministicHashEmbeddingAdapter(EmbeddingProviderPort):
         tokens = re.findall(r"[a-z0-9]{2,}", limpo)
         tokens_relevantes = [t for t in tokens if t not in _STOPWORDS_PT] or tokens
 
-        # 1. Unigramas de palavras relevantes (peso principal)
         for tok in tokens_relevantes:
             self._acumular_feature(vetor, f"tok:{tok}", peso=2.5)
-            # 2. Character 3-grams internos (tolerância morfológica: ex. gestante/gestacao)
             padded = f"<{tok}>"
             if len(padded) >= 3:
                 for i in range(len(padded) - 2):
                     trigram = padded[i : i + 3]
                     self._acumular_feature(vetor, f"g3:{trigram}", peso=0.45)
 
-        # 3. Bigramas de palavras relevantes adjacentes
         for i in range(len(tokens_relevantes) - 1):
             bigrama = f"bi:{tokens_relevantes[i]}_{tokens_relevantes[i + 1]}"
             self._acumular_feature(vetor, bigrama, peso=1.5)
