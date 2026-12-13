@@ -1,6 +1,6 @@
 # Sentinela Clínica
 
-Sistema multiagente (**LangGraph + MCP + RAG**) para triagem clínica, segurança do paciente e apoio ao atendimento em saúde. Analisa fichas e fotos de laudos/receitas com VLM, aplica o Protocolo de Manchester e Bulário/Diretrizes via RAG (`PostgreSQL + pgvector` + `BAAI/bge-m3` no Colab), alerta alergias do histórico do paciente e sugere priorização de fila e agenda com **Human-in-the-Loop (HITL)** e proteção de dados (LGPD).
+Sistema multiagente (**LangGraph + MCP + RAG**) para triagem clínica, segurança do paciente, gestão de farmácia e apoio ao atendimento em urgência (pronto-socorro e UPA). Analisa a triagem preenchida pelo enfermeiro, registra a prescrição do médico, aplica o Protocolo de Manchester e Bulário/Diretrizes via RAG (`PostgreSQL + pgvector` + `BAAI/bge-m3` no Colab), alerta alergias do histórico do paciente, verifica o estoque de medicamentos e sugere priorização de fila com **Human-in-the-Loop (HITL)** e proteção de dados (LGPD).
 
 ## Documentação
 
@@ -11,7 +11,7 @@ Sistema multiagente (**LangGraph + MCP + RAG**) para triagem clínica, seguranç
 
 ## Arquitetura do Sistema (Hexagonal — Ports & Adapters)
 
-O projeto adota **Arquitetura Hexagonal (Ports & Adapters)** para isolar as regras clínicas e fluxos de triagem da infraestrutura externa (FastAPI, PostgreSQL/`pgvector`, Worker Colab via HTTP, APIs de LLM/VLM, LangGraph e MCP).
+O projeto adota **Arquitetura Hexagonal (Ports & Adapters)** para isolar as regras clínicas e fluxos de triagem da infraestrutura externa (FastAPI, PostgreSQL/`pgvector`, Worker Colab via HTTP, APIs de LLM, LangGraph e MCP).
 
 ### Estrutura de Pastas
 
@@ -29,14 +29,14 @@ Sentinela-Cl-nica/
 │       │   ├── value_objects/           # Classificação de Risco (Manchester), Status HITL, Tokens PII
 │       │   └── exceptions.py            # Exceções de domínio
 │       ├── application/                 # Casos de uso + Contratos (Portas)
-│       │   ├── ports/                   # Protocols/Interfaces (RAG, Embedding, Visão, MCP, Segurança, Orquestrador)
+│       │   ├── ports/                   # Protocols/Interfaces (RAG, Embedding, MCP, Segurança, Orquestrador)
 │       │   └── services/                # Casos de uso (IniciarTriagem, ConsultarTriagem, AplicarDecisaoHITL)
 │       ├── infrastructure/              # Adaptadores de saída (Driven Adapters)
 │       │   ├── db/                      # Conexão PostgreSQL, tabelas relacionais e seeds (P1)
-│       │   ├── mcp/                     # Servidor e cliente MCP com as 4 tools determinísticas (P1)
+│       │   ├── mcp/                     # Servidor e cliente MCP com as 5 tools determinísticas (P1)
 │       │   ├── security/                # Mascaramento PII/PHI reversível + guardrail XML/injection (P1)
 │       │   ├── rag/                     # Chunker Markdown, PgVectorRepository, HttpColabEmbeddingAdapter (P2)
-│       │   ├── llm/                     # Adaptadores VLM/LLM e lógica dos 3 especialistas clínicos (P2)
+│       │   ├── llm/                     # Adaptadores LLM e lógica dos 3 especialistas clínicos (P2)
 │       │   ├── orchestration/           # 3 arquiteturas LangGraph + Checkpointer Postgres + interrupt() (P3)
 │       │   └── observability/           # Adaptador Langfuse / LangSmith (P3)
 │       ├── controllers/                 # Adaptadores de entrada (Driving Adapters)
