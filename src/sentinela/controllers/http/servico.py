@@ -23,6 +23,7 @@ from sentinela.controllers.http.schemas import (
     FichaIn,
     HistoricoOut,
     ItemFilaOut,
+    MotorOut,
     PacienteIn,
     PacienteOut,
     PacienteResumoOut,
@@ -30,6 +31,7 @@ from sentinela.controllers.http.schemas import (
     PrescricaoOut,
     ReservaOut,
     TriagemOut,
+    TrocaMotorIn,
 )
 
 
@@ -81,6 +83,10 @@ class ServicoAtendimento(Protocol):
     def listar_estoque(
         self, principio_ativo: str | None = None, dias: int = 30
     ) -> list[EstoqueItemOut]: ...
+
+    def motor_atual(self) -> MotorOut: ...
+
+    def trocar_motor(self, dados: TrocaMotorIn) -> MotorOut: ...
 
 
 def _obter_servico(request: Request) -> ServicoAtendimento:

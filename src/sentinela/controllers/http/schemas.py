@@ -234,3 +234,15 @@ class ReservaOut(_Modelo):
 
 class ErroOut(_Modelo):
     detalhe: str
+
+
+# ------------------------------------------------------------- Arquitetura agêntica
+class MotorOut(_Modelo):
+    """Arquitetura que analisa as próximas triagens e prescrições, e as disponíveis."""
+
+    atual: str
+    opcoes: list[str]
+
+
+class TrocaMotorIn(_Modelo):
+    motor: str = Field(min_length=1, max_length=40)

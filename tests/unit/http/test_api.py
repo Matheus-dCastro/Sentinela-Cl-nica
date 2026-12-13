@@ -74,7 +74,7 @@ def _analisar(
 
 # ------------------------------------------------------------------ infra e pacientes
 def test_health_informa_o_modo(client: TestClient) -> None:
-    assert client.get("/health").json() == {"status": "ok", "modo": "teste"}
+    assert client.get("/health").json() == {"status": "ok", "modo": "teste", "motor": "simulado"}
 
 
 def test_fila_comeca_vazia_como_no_seed(client: TestClient) -> None:
