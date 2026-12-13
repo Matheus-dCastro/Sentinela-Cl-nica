@@ -37,10 +37,7 @@ from sentinela.main.conversoes_motor import (
 
 
 class MotorLangGraph(ABC):
-    def __init__(self, rag: NormativeRagPort, llm: StructuredLlmPort, *, top_k: int = 5) -> None:
-        self._rag = rag
-        self._llm = llm
-        self._top_k = top_k
+    """Roda o grafo de cada fase e converte a saída para a API."""
 
     @abstractmethod
     def _grafo_triagem(self, mcp: ClinicalMcpReadPort) -> CompiledStateGraph: ...
@@ -74,6 +71,15 @@ class MotorLangGraph(ABC):
         return analise_prescricao_para_api(
             atendimento_id, final["analise_medicamentos"], final["parecer"], estoque
         )
+
+
+class MotorComEspecialistas(MotorLangGraph):
+    """Base das arquiteturas montadas sobre os 3 especialistas da P2."""
+
+    def __init__(self, rag: NormativeRagPort, llm: StructuredLlmPort, *, top_k: int = 5) -> None:
+        self._rag = rag
+        self._llm = llm
+        self._top_k = top_k
 
     def _triagem(self, mcp: ClinicalMcpReadPort) -> TriagemFilaSpecialist:
         return TriagemFilaSpecialist(self._rag, mcp, self._llm, top_k=self._top_k)

@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import TypeVar
+from typing import Any, TypeVar
 
-from pydantic import BaseModel
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.runnables import Runnable, RunnableLambda
+from pydantic import BaseModel, Field
 
 from sentinela.domain.entities import (
     HistoricoPaciente,
@@ -62,3 +67,51 @@ class FakeStructuredLlm:
         except KeyError as exc:
             raise AssertionError(f"Sem resposta fake para {schema_cls.__name__}") from exc
         return schema_cls.model_validate(resposta.model_dump())
+
+
+class FakeChatComFerramentas(BaseChatModel):
+    """Modelo de chat falso com chamada de ferramentas: devolve as mensagens na ordem dada.
+
+    `respostas` alimenta o agente; `vereditos` alimenta `with_structured_output` (reflexão).
+    Registra as mensagens recebidas e o `tool_choice` de cada chamada.
+    """
+
+    respostas: list[AIMessage] = Field(default_factory=list)
+    vereditos: list[BaseModel] = Field(default_factory=list)
+    recebidas: list[list[BaseMessage]] = Field(default_factory=list)
+    escolhas: list[Any] = Field(default_factory=list)
+    revisoes: list[list[BaseMessage]] = Field(default_factory=list)
+
+    @property
+    def _llm_type(self) -> str:
+        return "fake-chat-ferramentas"
+
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: Any = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        self.recebidas.append(list(messages))
+        if not self.respostas:
+            raise AssertionError("Sem resposta fake para o agente.")
+        return ChatResult(generations=[ChatGeneration(message=self.respostas.pop(0))])
+
+    def bind_tools(
+        self, tools: Sequence[Any], *, tool_choice: Any = None, **kwargs: Any
+    ) -> Runnable[Any, BaseMessage]:
+        def chamar(mensagens: list[BaseMessage]) -> BaseMessage:
+            self.escolhas.append(tool_choice)
+            return self.invoke(mensagens)
+
+        return RunnableLambda(chamar)
+
+    def with_structured_output(self, schema: Any, **kwargs: Any) -> Runnable[Any, Any]:
+        def revisar(mensagens: list[BaseMessage]) -> Any:
+            self.revisoes.append(list(mensagens))
+            if not self.vereditos:
+                raise AssertionError("Sem veredito fake para a reflexão.")
+            return self.vereditos.pop(0)
+
+        return RunnableLambda(revisar)

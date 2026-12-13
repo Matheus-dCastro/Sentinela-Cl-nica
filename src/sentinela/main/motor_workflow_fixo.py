@@ -9,10 +9,10 @@ from sentinela.infrastructure.orchestration.workflow_fixo import (
     build_workflow_fixo_prescricao,
     build_workflow_fixo_triagem,
 )
-from sentinela.main.motor_langgraph import MotorLangGraph
+from sentinela.main.motor_langgraph import MotorComEspecialistas
 
 
-class MotorWorkflowFixo(MotorLangGraph):
+class MotorWorkflowFixo(MotorComEspecialistas):
     """Roda sempre os dois especialistas de cada fase, em ordem fixa."""
 
     def _grafo_triagem(self, mcp: ClinicalMcpReadPort) -> CompiledStateGraph:

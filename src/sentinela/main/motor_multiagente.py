@@ -10,10 +10,10 @@ from sentinela.infrastructure.orchestration.multiagente import (
     build_multiagente_triagem,
 )
 from sentinela.infrastructure.orchestration.supervisor import Supervisor
-from sentinela.main.motor_langgraph import MotorLangGraph
+from sentinela.main.motor_langgraph import MotorComEspecialistas
 
 
-class MotorMultiagente(MotorLangGraph):
+class MotorMultiagente(MotorComEspecialistas):
     """O supervisor aciona o especialista de segurança só quando necessário."""
 
     def _grafo_triagem(self, mcp: ClinicalMcpReadPort) -> CompiledStateGraph:
