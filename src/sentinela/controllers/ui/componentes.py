@@ -60,3 +60,26 @@ def mostrar_alertas(alertas: list[dict[str, Any]]) -> None:
 
 def mostrar_erro(erro: ErroApi) -> None:
     st.error(erro.detalhe)
+
+
+def mostrar_historico(cliente: ClienteApi, token: str) -> None:
+    try:
+        historico = cliente.historico(token)
+    except ErroApi as erro:
+        mostrar_erro(erro)
+        return
+    with st.expander("Histórico do paciente"):
+        status = {"possui": "possui alergia", "nega": "nega alergias"}.get(
+            historico["alergias_status"], "alergias não informadas"
+        )
+        st.markdown(f"**Alergias:** {status}")
+        for campo, titulo in (
+            ("alergias", "Alergias registradas"),
+            ("comorbidades", "Comorbidades"),
+            ("medicacoes_em_uso", "Medicações em uso"),
+            ("atendimentos_previos", "Atendimentos anteriores"),
+        ):
+            if historico[campo]:
+                st.markdown(f"**{titulo}**")
+                for item in historico[campo]:
+                    st.markdown(f"- {item}")

@@ -13,7 +13,7 @@ import streamlit as st
 
 from sentinela.controllers.ui.cliente_api import ClienteApi, ErroApi
 from sentinela.controllers.ui.componentes import nome_do_paciente, rotulo_cor
-from sentinela.controllers.ui.paginas import triagem
+from sentinela.controllers.ui.paginas import administracao, farmacia, prescricao, triagem
 
 ABAS = (
     "1 · Triagem (Enfermagem)",
@@ -47,8 +47,33 @@ def _barra_lateral(cliente: ClienteApi, modo: str) -> None:
                 f"<small>espera: {item['tempo_espera_minutos']} min</small>",
                 unsafe_allow_html=True,
             )
+        _etapas_seguintes(cliente)
         st.divider()
         st.caption(f"API em modo **{modo}**")
+
+
+def _etapas_seguintes(cliente: ClienteApi) -> None:
+    """Quem já saiu da fila mas ainda não terminou: aguardando farmácia e administração."""
+    try:
+        sem_reserva = cliente.prescricoes_sem_reserva()
+        reservadas = cliente.reservas()
+    except ErroApi:
+        return
+    for titulo, itens, detalhe in (
+        ("Aguardando farmácia", sem_reserva, lambda i: i["medicamento"]),
+        (
+            "Aguardando administração",
+            reservadas,
+            lambda i: f"{i['quantidade']} × {i['medicamento']}",
+        ),
+    ):
+        st.divider()
+        st.markdown(f"### {titulo}")
+        if not itens:
+            st.caption("Ninguém no momento.")
+        for item in itens:
+            nome = nome_do_paciente(cliente, item["paciente_token"])
+            st.markdown(f"**{nome}** — {detalhe(item)}")
 
 
 def main() -> None:
@@ -64,9 +89,12 @@ def main() -> None:
     abas = st.tabs(list(ABAS))
     with abas[0]:
         triagem.render(cliente)
-    for aba in abas[1:]:
-        with aba:
-            st.info("Em construção.")
+    with abas[1]:
+        prescricao.render(cliente)
+    with abas[2]:
+        farmacia.render(cliente)
+    with abas[3]:
+        administracao.render(cliente)
     _barra_lateral(cliente, modo)  # depois das abas, para a fila já refletir a decisão
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 import streamlit as st
@@ -11,9 +12,13 @@ from sentinela.controllers.ui.componentes import (
     idade_em_anos,
     mostrar_alertas,
     mostrar_erro,
+    mostrar_historico,
     nome_do_paciente,
     rotulo_cor,
 )
+
+AVISO_SEXO = "Usado apenas para critérios clínicos e referências de exames."
+_ROTULO_SEXO = {"": "Não informar", "F": "Feminino", "M": "Masculino"}
 
 _SINAIS = (
     ("pas_mmhg", "PA sistólica (mmHg)", 1, None),
@@ -40,7 +45,7 @@ def render(cliente: ClienteApi) -> None:
         return
 
     token = paciente["paciente_token"]
-    _mostrar_historico(cliente, token)
+    mostrar_historico(cliente, token)
     pendente = st.session_state.get("triagem_pendente")
     if pendente and pendente["proposta"]["paciente_token"] != token:
         st.session_state.pop("triagem_pendente")  # trocou de paciente: a proposta antiga não vale
@@ -83,9 +88,13 @@ def _cadastro(cliente: ClienteApi) -> None:
         nome = st.text_input("Nome completo")
         cpf = st.text_input("CPF (só números)")
         nascimento = st.date_input(
-            "Data de nascimento", value=None, min_value=None, format="DD/MM/YYYY"
+            "Data de nascimento",
+            value=None,
+            min_value=date(1900, 1, 1),
+            max_value=date.today(),
+            format="DD/MM/YYYY",
         )
-        sexo = st.selectbox("Sexo", ["", "F", "M"])
+        sexo = st.selectbox("Sexo", ["", "F", "M"], format_func=_ROTULO_SEXO.get, help=AVISO_SEXO)
         if st.form_submit_button("Cadastrar"):
             dados: dict[str, Any] = {"nome": nome, "cpf": cpf or None, "sexo": sexo or None}
             if nascimento:
@@ -96,29 +105,6 @@ def _cadastro(cliente: ClienteApi) -> None:
                 mostrar_erro(erro)
             else:
                 st.success(f"Paciente cadastrado: {token}. Busque pelo nome para selecioná-lo.")
-
-
-def _mostrar_historico(cliente: ClienteApi, token: str) -> None:
-    try:
-        historico = cliente.historico(token)
-    except ErroApi as erro:
-        mostrar_erro(erro)
-        return
-    with st.expander("Histórico do paciente"):
-        status = {"possui": "possui alergia", "nega": "nega alergias"}.get(
-            historico["alergias_status"], "alergias não informadas"
-        )
-        st.markdown(f"**Alergias:** {status}")
-        for campo, titulo in (
-            ("alergias", "Alergias registradas"),
-            ("comorbidades", "Comorbidades"),
-            ("medicacoes_em_uso", "Medicações em uso"),
-            ("atendimentos_previos", "Atendimentos anteriores"),
-        ):
-            if historico[campo]:
-                st.markdown(f"**{titulo}**")
-                for item in historico[campo]:
-                    st.markdown(f"- {item}")
 
 
 # ------------------------------------------------------------------------- ficha
@@ -136,7 +122,13 @@ def _formulario_ficha(cliente: ClienteApi, paciente: dict[str, Any]) -> None:
             disabled=idade_cadastro is not None,
             key=f"idade_{token}",
         )
-        sexo = c2.selectbox("Sexo", ["", "F", "M"], key=f"sexo_{token}")
+        sexo = c2.selectbox(
+            "Sexo",
+            ["", "F", "M"],
+            format_func=_ROTULO_SEXO.get,
+            help=AVISO_SEXO,
+            key=f"sexo_{token}",
+        )
         gestante = c3.checkbox("Gestante ou puérpera", key=f"gestante_{token}")
         semanas = st.number_input(
             "Semanas de gestação (se gestante)", 0, 45, value=0, key=f"semanas_{token}"

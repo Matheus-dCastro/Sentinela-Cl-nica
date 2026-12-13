@@ -94,10 +94,19 @@ class ClienteApi:
     def registrar_prescricao(self, atendimento_id: int, dados: dict[str, Any]) -> dict[str, Any]:
         return self._pedir("POST", f"/atendimentos/{atendimento_id}/prescricao", json=dados)  # type: ignore[no-any-return]
 
+    def prescricoes_sem_reserva(self) -> list[dict[str, Any]]:
+        return self._pedir("GET", "/prescricoes/sem-reserva")  # type: ignore[no-any-return]
+
+    def analisar_reserva(self, prescricao_id: int) -> dict[str, Any]:
+        return self._pedir("GET", f"/prescricoes/{prescricao_id}/analise")  # type: ignore[no-any-return]
+
     def aprovar_reserva(self, prescricao_id: int, dados: dict[str, Any]) -> dict[str, Any]:
         return self._pedir("POST", f"/prescricoes/{prescricao_id}/reserva", json=dados)  # type: ignore[no-any-return]
 
     # ------------------------------------------------ fase 3: administração e estoque
+    def reservas(self, status: str = "reservada") -> list[dict[str, Any]]:
+        return self._pedir("GET", "/reservas", params={"status": status})  # type: ignore[no-any-return]
+
     def confirmar_administracao(
         self, reserva_id: int, enfermeiro: str, *, tomou: bool
     ) -> dict[str, Any]:
