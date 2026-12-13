@@ -41,7 +41,7 @@ class SentinelaSettings(BaseSettings):
     motor: Literal["workflow_fixo", "multiagente", "agente_unico", "simulado"] = Field(
         default="multiagente",
         alias="MOTOR",
-        description="As três arquiteturas usam o RAG real (pgvector + Colab) e o Gemini.",
+        description="Arquitetura inicial; troca com a API no ar por PUT /motor.",
     )
 
     # --- Banco único (PostgreSQL + pgvector) ---

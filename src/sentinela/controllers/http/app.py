@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from sentinela.controllers.http import rotas_farmacia, rotas_triagem
+from sentinela.controllers.http import rotas_farmacia, rotas_motor, rotas_triagem
 from sentinela.controllers.http.servico import (
     EntradaInvalida,
     EstadoInvalido,
@@ -21,6 +21,7 @@ def criar_app(servico: ServicoAtendimento, *, modo: str = "real") -> FastAPI:
 
     app.include_router(rotas_triagem.router)
     app.include_router(rotas_farmacia.router)
+    app.include_router(rotas_motor.router)
 
     @app.exception_handler(NaoEncontrado)
     async def _nao_encontrado(_: Request, erro: NaoEncontrado) -> JSONResponse:
@@ -36,6 +37,6 @@ def criar_app(servico: ServicoAtendimento, *, modo: str = "real") -> FastAPI:
 
     @app.get("/health", tags=["infra"])
     def health() -> dict[str, str]:
-        return {"status": "ok", "modo": modo}
+        return {"status": "ok", "modo": modo, "motor": servico.motor_atual().atual}
 
     return app

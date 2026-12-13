@@ -27,6 +27,7 @@ from sentinela.controllers.http.schemas import (
     FichaIn,
     HistoricoOut,
     ItemFilaOut,
+    MotorOut,
     PacienteIn,
     PacienteOut,
     PacienteResumoOut,
@@ -38,6 +39,7 @@ from sentinela.controllers.http.schemas import (
     ReservaOut,
     StatusTriagem,
     TriagemOut,
+    TrocaMotorIn,
 )
 from sentinela.controllers.http.servico import (
     EntradaInvalida,
@@ -53,6 +55,7 @@ from sentinela.domain.exceptions import (
 )
 from sentinela.main.motor_clinico import MotorClinico
 from sentinela.main.motor_mascarado import MotorMascarado
+from sentinela.main.motor_selecionavel import MotorSelecionavel
 
 
 class Repositorio(Protocol):
@@ -163,8 +166,14 @@ class ServicoClinico:
         verificador: VerificadorEntrada | None = None,
     ) -> None:
         self._repo = repositorio
+        # Um motor avulso vira um seletor de uma opção só, para a API sempre saber qual roda.
+        self._seletor = (
+            motor
+            if isinstance(motor, MotorSelecionavel)
+            else MotorSelecionavel({"padrao": motor}, "padrao")
+        )
         # Qualquer motor recebe os dados já sem nome e CPF.
-        self._motor = MotorMascarado(motor, self._nome_do_paciente)
+        self._motor = MotorMascarado(self._seletor, self._nome_do_paciente)
         self._verificador = verificador or _sem_verificacao
         self._lock = threading.RLock()
         # A triagem aguardando decisão humana ainda não existe no banco; fica aqui.
@@ -374,6 +383,19 @@ class ServicoClinico:
             EstoqueItemOut(**linha, reservado=linha["quantidade_estoque"] - linha["disponivel"])
             for linha in linhas
         ]
+
+    # ------------------------------------------------------- arquitetura agêntica
+    def motor_atual(self) -> MotorOut:
+        return MotorOut(atual=self._seletor.atual, opcoes=self._seletor.opcoes)
+
+    def trocar_motor(self, dados: TrocaMotorIn) -> MotorOut:
+        try:
+            self._seletor.selecionar(dados.motor)
+        except KeyError:
+            raise EntradaInvalida(
+                f"Motor {dados.motor!r} indisponível. Opções: {', '.join(self._seletor.opcoes)}."
+            ) from None
+        return self.motor_atual()
 
     # ---------------------------------------------------------------- auxiliares
     def _nome_do_paciente(self, paciente_token: str) -> str:
