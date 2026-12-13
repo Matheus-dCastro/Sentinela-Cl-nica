@@ -1,203 +1,220 @@
-# ruff: noqa: E402
-"""Multiagente: supervisor com regras obrigatórias + LLM, especialistas reais e HITL."""
+"""Multiagente: o supervisor aciona o especialista de segurança só quando necessário."""
 
 from __future__ import annotations
 
-from itertools import count
+from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
+from langgraph.graph import END
 
-pytest.skip(
-    "Multiagente aguarda refatoração para os especialistas novos da P2.",
-    allow_module_level=True,
-)
-
-from langgraph.types import Command
-
-from sentinela.domain.entities import FichaTecnicaTriagem, HistoricoPaciente, ItemFilaAtendimento
-from sentinela.domain.value_objects import (
-    CorManchester,
-    GravidadeAlerta,
-    StatusHitl,
-    TipoAlertaClinico,
-)
-from sentinela.infrastructure.llm.schemas_llm import (
-    AlertaSegurancaSchema,
-    AvaliacaoSegurancaSchema,
-    DecisaoManchesterSchema,
-    SinteseApoioClinicoSchema,
-)
+from sentinela.controllers.http.app import criar_app
+from sentinela.controllers.http.schemas import FichaIn
+from sentinela.domain.entities import HistoricoPaciente, ItemEstoqueMedicamento
+from sentinela.infrastructure.db.repositorio_memoria import RepositorioEmMemoria
 from sentinela.infrastructure.llm.specialists import (
-    ApoioClinicoFilaAgendaSpecialist,
-    HistoricoSegurancaSpecialist,
-    TriagemVisaoSpecialist,
+    MedicamentosSpecialist,
+    SegurancaParecerSpecialist,
+    TriagemFilaSpecialist,
 )
-from sentinela.infrastructure.orchestration import build_multiagente
-from sentinela.infrastructure.orchestration.nodes import NO_APROVACAO_HUMANA
-from sentinela.infrastructure.orchestration.supervisor import (
-    RoteamentoSupervisorSchema,
-    motivos_seguranca_obrigatoria,
+from sentinela.infrastructure.orchestration import (
+    Supervisor,
+    build_multiagente_prescricao,
+    build_multiagente_triagem,
 )
+from sentinela.infrastructure.orchestration.fases import (
+    NO_MEDICAMENTOS,
+    NO_SEGURANCA_PRESCRICAO,
+    NO_SEGURANCA_TRIAGEM,
+    NO_TRIAGEM_FILA,
+)
+from sentinela.infrastructure.orchestration.supervisor import NO_SUPERVISOR
+from sentinela.infrastructure.rag.pgvector_repository import InMemoryNormativeRagRepository
+from sentinela.main.api_factory import criar_servico
+from sentinela.main.motor_multiagente import MotorMultiagente
 from tests.fakes import FakeClinicalMcp, FakeStructuredLlm
+from tests.unit.orchestration.cenarios import (
+    ALERTA_ALERGIA,
+    TOKEN,
+    ficha_dominio,
+    historico_out,
+    llm_fake,
+    nos_executados,
+)
 
-PACIENTE = "[PACIENTE_2]"
-_threads = count(1)
+PARACETAMOL = ItemEstoqueMedicamento(
+    medicamento_id=8,
+    principio_ativo="paracetamol",
+    apresentacao="comprimido 500 mg",
+    quantidade_estoque=10,
+    disponivel=10,
+    estoque_minimo=2,
+    abaixo_do_minimo=False,
+)
 
 
-def _llm(proximo: str = "apoio_fila") -> FakeStructuredLlm:
-    return FakeStructuredLlm(
-        respostas={
-            DecisaoManchesterSchema: DecisaoManchesterSchema(
-                cor=CorManchester.VERDE,
-                fluxograma_manchester="Feridas",
-                discriminadores_positivos=["Dor leve recente"],
-                justificativa_clinica="Corte superficial sem sangramento ativo.",
-            ),
-            RoteamentoSupervisorSchema: RoteamentoSupervisorSchema(
-                proximo=proximo,
-                justificativa="Sem medicação, alergia ou grupo de risco.",
-            ),
-            AvaliacaoSegurancaSchema: AvaliacaoSegurancaSchema(
-                alertas=[
-                    AlertaSegurancaSchema(
-                        tipo=TipoAlertaClinico.ALERGIA,
-                        gravidade=GravidadeAlerta.ALTA,
-                        titulo="Alergia a penicilina",
-                        descricao="Risco de reação a betalactâmicos.",
-                    )
-                ],
-                resumo_seguranca="Alergia relevante identificada.",
-            ),
-            SinteseApoioClinicoSchema: SinteseApoioClinicoSchema(
-                resumo_quadro_clinico="Ferimento superficial em mão.",
-                justificativa_ordenacao_fila="Baixa prioridade clínica.",
-            ),
-        }
+def _grafo_triagem(
+    rag: InMemoryNormativeRagRepository, mcp: FakeClinicalMcp, llm: FakeStructuredLlm
+) -> Any:
+    return build_multiagente_triagem(
+        TriagemFilaSpecialist(rag, mcp, llm),
+        SegurancaParecerSpecialist(rag, mcp, llm),
+        Supervisor(llm, mcp),
     )
 
 
-def _ficha(**extra) -> FichaTecnicaTriagem:
-    dados = {
-        "paciente_token": PACIENTE,
-        "queixa_principal": "corte superficial na mão",
-        "idade": 30,
-    }
-    dados.update(extra)
-    return FichaTecnicaTriagem(**dados)
-
-
-def _mcp(historico: HistoricoPaciente | None = None) -> FakeClinicalMcp:
-    return FakeClinicalMcp(
-        historicos={PACIENTE: historico} if historico else {},
-        fila=[ItemFilaAtendimento("[PACIENTE_9]", CorManchester.AMARELO, 1, 20)],
+def _grafo_prescricao(
+    rag: InMemoryNormativeRagRepository, mcp: FakeClinicalMcp, llm: FakeStructuredLlm
+) -> Any:
+    return build_multiagente_prescricao(
+        MedicamentosSpecialist(rag, mcp, llm),
+        SegurancaParecerSpecialist(rag, mcp, llm),
+        Supervisor(llm, mcp),
     )
 
 
-def _grafo(rag, mcp, llm):
-    return build_multiagente(
-        TriagemVisaoSpecialist(rag, llm, llm),
-        HistoricoSegurancaSpecialist(rag, mcp, llm),
-        ApoioClinicoFilaAgendaSpecialist(mcp, llm),
-        llm=llm,
-        mcp=mcp,
-    )
+# ------------------------------------------------------------------ fase 1: triagem
+def test_caso_simples_supervisor_dispensa_a_seguranca(
+    rag: InMemoryNormativeRagRepository,
+) -> None:
+    llm = llm_fake(revisar=False)
+    grafo = _grafo_triagem(rag, FakeClinicalMcp(), llm)
+    entrada = {"ficha": ficha_dominio(), "alergias_status": "nega"}
+
+    assert nos_executados(grafo, entrada) == [NO_TRIAGEM_FILA, NO_SUPERVISOR]
+    assert "ParecerSegurancaSchema" not in llm.chamadas
+
+    final = grafo.invoke(entrada)
+    assert final["parecer"].alertas == ()
+    assert "dispensada pelo supervisor" in final["parecer"].resumo_seguranca_triagem
+    [registro] = final["roteamento"]
+    assert (registro.origem, registro.destino) == ("llm", END)
 
 
-def _executar_ate_pausa(grafo, ficha):
-    config = {"configurable": {"thread_id": f"multi-{next(_threads)}"}}
-    grafo.invoke({"ficha": ficha}, config)
-    snapshot = grafo.get_state(config)
-    assert snapshot.next == (NO_APROVACAO_HUMANA,)
-    return config, snapshot
+def test_caso_simples_llm_pode_pedir_a_seguranca(rag: InMemoryNormativeRagRepository) -> None:
+    llm = llm_fake(revisar=True)
+    grafo = _grafo_triagem(rag, FakeClinicalMcp(), llm)
+    entrada = {"ficha": ficha_dominio(), "alergias_status": "nega"}
 
-
-def test_caso_simples_supervisor_dispensa_seguranca(rag):
-    llm = _llm(proximo="apoio_fila")
-    _, snapshot = _executar_ate_pausa(_grafo(rag, _mcp(), llm), _ficha())
-
-    assert llm.chamadas == [
-        "DecisaoManchesterSchema",
-        "RoteamentoSupervisorSchema",
-        "SinteseApoioClinicoSchema",
+    assert nos_executados(grafo, entrada) == [
+        NO_TRIAGEM_FILA,
+        NO_SUPERVISOR,
+        NO_SEGURANCA_TRIAGEM,
     ]
-    valores = snapshot.values
-    [registro] = valores["roteamento"]
-    assert (registro.destino, registro.origem) == ("apoio_fila", "llm")
-    assert not valores["seguranca"].alertas
-    assert "dispensada" in valores["seguranca"].resumo_seguranca
-    assert snapshot.interrupts[0].value["cor_final"] == "VERDE"
-
-
-def test_caso_simples_llm_pode_pedir_seguranca(rag):
-    llm = _llm(proximo="seguranca")
-    _, snapshot = _executar_ate_pausa(_grafo(rag, _mcp(), llm), _ficha())
-
-    assert llm.chamadas == [
-        "DecisaoManchesterSchema",
-        "RoteamentoSupervisorSchema",
-        "AvaliacaoSegurancaSchema",
-        "SinteseApoioClinicoSchema",
-    ]
-    destinos = [(r.destino, r.origem) for r in snapshot.values["roteamento"]]
-    assert destinos == [("seguranca", "llm"), ("apoio_fila", "regra")]
+    final = grafo.invoke(entrada)
+    assert final["roteamento"][-1].origem == "llm"
 
 
 @pytest.mark.parametrize(
-    ("ficha_extra", "historico", "motivo_esperado"),
+    ("ficha", "historico", "alergias_status", "motivo"),
     [
-        ({"alergias_relatadas_triagem": ("penicilina",)}, None, "alergia"),
-        ({}, HistoricoPaciente(PACIENTE, alergias=("penicilina",)), "alergia"),
-        ({"medicacoes_relatadas": ("ibuprofeno",)}, None, "medicação"),
-        ({"idade": 72}, None, "faixa etária"),
-        ({"gestante_ou_puerpera": True, "sexo": "F"}, None, "gestante"),
-        ({}, HistoricoPaciente(PACIENTE, comorbidades=("diabetes",)), "comorbidades"),
+        ({}, {"alergias": ("dipirona",)}, "possui", "alergia"),
+        ({}, {}, "nao_informado", "alergias ainda não confirmadas"),
+        ({"medicacoes_relatadas": ("losartana",)}, {}, "nega", "medicação"),
+        ({}, {"comorbidades": ("asma",)}, "nega", "comorbidades"),
+        ({"gestante_ou_puerpera": True}, {}, "nega", "gestante"),
+        ({"idade": 72}, {}, "nega", "faixa etária"),
+        ({"idade": 5}, {}, "nega", "faixa etária"),
+        ({}, {"idoso_ou_vulneravel": True}, "nega", "vulnerável"),
     ],
 )
-def test_regra_obrigatoria_forca_seguranca_sem_consultar_llm(
-    rag, ficha_extra, historico, motivo_esperado
-):
-    llm = _llm(proximo="apoio_fila")
-    _, snapshot = _executar_ate_pausa(_grafo(rag, _mcp(historico), llm), _ficha(**ficha_extra))
+def test_regras_obrigam_a_seguranca_mesmo_que_o_llm_dispense(
+    rag: InMemoryNormativeRagRepository,
+    ficha: dict[str, Any],
+    historico: dict[str, Any],
+    alergias_status: str,
+    motivo: str,
+) -> None:
+    mcp = FakeClinicalMcp(historicos={TOKEN: HistoricoPaciente(paciente_token=TOKEN, **historico)})
+    llm = llm_fake(revisar=False)
+    grafo = _grafo_triagem(rag, mcp, llm)
 
+    final = grafo.invoke({"ficha": ficha_dominio(**ficha), "alergias_status": alergias_status})
+
+    [registro] = final["roteamento"]
+    assert registro.origem == "regra"
+    assert registro.destino == NO_SEGURANCA_TRIAGEM
+    assert motivo in registro.motivo
     assert "RoteamentoSupervisorSchema" not in llm.chamadas
-    assert "AvaliacaoSegurancaSchema" in llm.chamadas
-    primeiro = snapshot.values["roteamento"][0]
-    assert (primeiro.destino, primeiro.origem) == ("seguranca", "regra")
-    assert motivo_esperado in primeiro.motivo
-    titulos = [a["titulo"] for a in snapshot.interrupts[0].value["alertas_criticos"]]
-    assert titulos == ["Alergia a penicilina"]
+    assert "ParecerSegurancaSchema" in llm.chamadas
 
 
-def test_aprovacao_humana_finaliza_multiagente(rag):
-    grafo = _grafo(rag, _mcp(), _llm())
-    config, _ = _executar_ate_pausa(grafo, _ficha())
+# ------------------------------------------------------------------ fase 2: prescrição
+def test_prescricao_simples_dispensa_a_checagem(rag: InMemoryNormativeRagRepository) -> None:
+    llm = llm_fake(revisar=False, reserva_id=8)
+    grafo = _grafo_prescricao(rag, FakeClinicalMcp(estoque=[PARACETAMOL]), llm)
+    entrada = {
+        "ficha": ficha_dominio(),
+        "medicamento_prescrito": "paracetamol",
+        "alergias_status": "nega",
+    }
 
-    final = grafo.invoke(Command(resume={"acao": "APROVAR", "responsavel": "enf-01"}), config)
-
-    assert grafo.get_state(config).next == ()
-    assert final["status_hitl"] == StatusHitl.APROVADO
-    assert final["proposta_fila_final"].cor_final == CorManchester.VERDE
-
-
-def test_checkpoint_nao_desserializa_tipos_fora_da_allowlist(rag, caplog):
-    grafo = _grafo(rag, _mcp(), _llm(proximo="seguranca"))
-    config, _ = _executar_ate_pausa(grafo, _ficha(alergias_relatadas_triagem=("penicilina",)))
-    grafo.invoke(Command(resume={"acao": "APROVAR", "responsavel": "enf-01"}), config)
-
-    avisos = [r.getMessage() for r in caplog.records if "unregistered type" in r.getMessage()]
-    assert avisos == []
+    assert nos_executados(grafo, entrada) == [NO_MEDICAMENTOS, NO_SUPERVISOR]
+    final = grafo.invoke(entrada)
+    assert final["analise_medicamentos"].proposta_reserva.medicamento_id == 8
+    assert final["parecer"].alertas == ()
 
 
-def test_motivos_vazios_para_caso_sem_risco():
-    from sentinela.domain.entities import ClassificacaoRiscoPreliminar
-    from sentinela.domain.value_objects import EscopoManchester
+def test_substituto_sugerido_obriga_a_checagem(rag: InMemoryNormativeRagRepository) -> None:
+    llm = llm_fake(revisar=False, reserva_id=8, substitutos=["paracetamol"])
+    grafo = _grafo_prescricao(rag, FakeClinicalMcp(estoque=[PARACETAMOL]), llm)
+    entrada = {
+        "ficha": ficha_dominio(),
+        "medicamento_prescrito": "dipirona",
+        "alergias_status": "nega",
+    }
 
-    classificacao = ClassificacaoRiscoPreliminar(
-        cor=CorManchester.AZUL,
-        escopo_aplicado=EscopoManchester.ADULTO,
-        fluxograma_manchester="Geral",
-        discriminadores_positivos=(),
-        tempo_alvo_minutos=240,
-        justificativa_clinica="Sem sinais de alerta.",
+    assert nos_executados(grafo, entrada) == [
+        NO_MEDICAMENTOS,
+        NO_SUPERVISOR,
+        NO_SEGURANCA_PRESCRICAO,
+    ]
+    final = grafo.invoke(entrada)
+    assert "substituto sugerido" in final["roteamento"][-1].motivo
+    assert "substituto: paracetamol" in llm.prompts[-1]
+
+
+# ------------------------------------------------------------------ motor (contrato da API)
+def test_motor_paciente_com_alergia_traz_os_alertas(rag: InMemoryNormativeRagRepository) -> None:
+    motor = MotorMultiagente(rag, llm_fake(alertas=[ALERTA_ALERGIA], revisar=False))
+    ficha = FichaIn(paciente_token=TOKEN, queixa_principal="Dor abdominal", idade=40)
+
+    proposta = motor.classificar(ficha, historico_out(), [])
+
+    assert [a.tipo for a in proposta.alertas] == ["ALERGIA"]
+
+
+def test_motor_caso_simples_explica_a_dispensa(rag: InMemoryNormativeRagRepository) -> None:
+    motor = MotorMultiagente(rag, llm_fake(revisar=False))
+    ficha = FichaIn(paciente_token=TOKEN, queixa_principal="Dor abdominal", idade=40)
+    historico = historico_out(
+        alergias_status="nega", alergias=[], comorbidades=[], medicacoes_em_uso=[]
     )
-    assert motivos_seguranca_obrigatoria(_ficha(), classificacao, HistoricoPaciente(PACIENTE)) == []
+
+    proposta = motor.classificar(ficha, historico, [])
+
+    assert proposta.alertas == []
+    assert "dispensada pelo supervisor" in proposta.justificativa
+
+
+def test_api_com_multiagente_propoe_e_so_grava_apos_aprovacao(
+    rag: InMemoryNormativeRagRepository,
+) -> None:
+    servico = criar_servico(RepositorioEmMemoria(), MotorMultiagente(rag, llm_fake()))
+    client = TestClient(criar_app(servico, modo="teste"))
+
+    resposta = client.post(
+        "/triagens",
+        json={"paciente_token": TOKEN, "queixa_principal": "Dor abdominal há 6 horas", "idade": 40},
+    )
+    assert resposta.status_code == 201, resposta.text
+    corpo = resposta.json()
+    assert corpo["proposta"]["cor"] == "AMARELO"
+    assert client.get("/fila").json() == []
+
+    aprovacao = client.post(
+        f"/triagens/{corpo['triagem_id']}/fila",
+        json={"acao": "APROVAR", "responsavel": "enf. Ana"},
+    )
+    assert aprovacao.status_code == 200, aprovacao.text
+    assert len(client.get("/fila").json()) == 1
