@@ -271,6 +271,14 @@ class RepositorioClinico:
             conn.execute("SELECT cancelar_reserva(%s)", (reserva_id,))
             return "cancelada"
 
+    def nome_do_paciente(self, paciente_token: str) -> str:
+        """Usado só para mascarar o nome. Nunca é devolvido à IA."""
+        with self._leitura() as conn:
+            linha = conn.execute(
+                "SELECT nome FROM pacientes WHERE token = %s", (paciente_token,)
+            ).fetchone()
+        return linha["nome"] if linha else ""
+
     def buscar_paciente(self, termo: str) -> list[dict[str, Any]]:
         """Procura por CPF ou parte do nome. Para a tela do profissional, nunca para a IA."""
         termo = termo.strip()
