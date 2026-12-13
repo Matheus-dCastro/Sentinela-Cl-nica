@@ -1,9 +1,12 @@
 """Monta a API HTTP com o repositório e o motor escolhidos.
 
 Dois modos:
-- simulado: repositório em memória + motor de regras mínimas. Não precisa de banco.
-- real: Postgres da P1 (mesma configuração do servidor MCP) + motor simulado,
-  até o grafo da P3 ficar pronto.
+- simulado: repositório em memória + motor de regras mínimas. Não precisa de banco nem
+  de chave de LLM, por isso roda sem o guardrail.
+- real: Postgres da P1 (mesma configuração do servidor MCP) + guardrail de entrada da P1
+  + motor simulado, até o grafo da P3 ficar pronto.
+
+Nos dois modos, o motor recebe os dados sem nome e CPF (ver `ServicoClinico`).
 
 Executar (a partir da raiz, com o ambiente ativo):
     uvicorn sentinela.main.api_factory:criar_app_simulado --factory --reload
@@ -19,11 +22,15 @@ from sentinela.infrastructure.db.repositorio_memoria import RepositorioEmMemoria
 from sentinela.main.config import load_settings
 from sentinela.main.motor_clinico import MotorClinico
 from sentinela.main.motor_simulado import MotorSimulado
-from sentinela.main.servico_clinico import Repositorio, ServicoClinico
+from sentinela.main.servico_clinico import Repositorio, ServicoClinico, VerificadorEntrada
 
 
-def criar_servico(repositorio: Repositorio, motor: MotorClinico | None = None) -> ServicoClinico:
-    return ServicoClinico(repositorio, motor or MotorSimulado())
+def criar_servico(
+    repositorio: Repositorio,
+    motor: MotorClinico | None = None,
+    verificador: VerificadorEntrada | None = None,
+) -> ServicoClinico:
+    return ServicoClinico(repositorio, motor or MotorSimulado(), verificador)
 
 
 def criar_app_simulado() -> FastAPI:
@@ -35,6 +42,7 @@ def criar_app_simulado() -> FastAPI:
 def criar_app_real() -> FastAPI:
     """API sobre o Postgres da P1, com a conexão das configurações do projeto."""
     from sentinela.infrastructure.db.repository import RepositorioClinico
+    from sentinela.infrastructure.security import verificar_injecao
 
     repositorio = RepositorioClinico(load_settings().psycopg_dsn)
-    return criar_app(criar_servico(repositorio), modo="real")
+    return criar_app(criar_servico(repositorio, verificador=verificar_injecao), modo="real")
