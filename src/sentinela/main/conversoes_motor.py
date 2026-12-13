@@ -211,11 +211,12 @@ def analise_prescricao_para_api(
         if reserva is not None
         else None
     )
+    # O modelo costuma terminar cada ponto com ponto final; sem isso viraria ".;" e "..".
+    pontos = [p.strip().rstrip(".;").strip() for p in parecer.pontos_atencao]
+    pontos = [p for p in pontos if p]
     texto = _juntar(
         parecer.resumo_seguranca_triagem,
-        "Pontos de atenção: " + "; ".join(parecer.pontos_atencao) + "."
-        if parecer.pontos_atencao
-        else "",
+        "Pontos de atenção: " + "; ".join(pontos) + "." if pontos else "",
         f"Farmácia: {analise.cobertura_por_faixa_resumo}"
         if analise.cobertura_por_faixa_resumo
         else "",
