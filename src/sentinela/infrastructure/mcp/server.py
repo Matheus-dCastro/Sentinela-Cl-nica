@@ -24,6 +24,7 @@ from sentinela.infrastructure.mcp.schemas import (
     RegistroResposta,
     ReservaResposta,
 )
+from sentinela.infrastructure.security import mascarar_entrada
 from sentinela.main.config import load_settings
 
 Token = Annotated[str, Field(pattern=r"^PAC-\d{4,}$")]
@@ -54,7 +55,14 @@ def criar_servidor(
         """
         with _erros_visiveis():
             historico, alergias_status = repositorio.consultar_historico(paciente_token)
-        return HistoricoResposta(alergias_status=alergias_status, **asdict(historico))
+        nome = repositorio.nome_do_paciente(paciente_token)
+        # A IA não vê nome nem CPF escritos em texto livre; a tela lê o repositório.
+        dados = {
+            campo: [mascarar_entrada(t, [nome])[0] for t in valor]
+            if isinstance(valor, tuple) else valor
+            for campo, valor in asdict(historico).items()
+        }
+        return HistoricoResposta(alergias_status=alergias_status, **dados)
 
     @mcp.tool()
     def verificar_estoque_e_demanda(
@@ -132,7 +140,11 @@ def criar_servidor(
                 repositorio.inserir_na_fila(
                     atendimento_id, posicao, aprovado_por, vulnerabilidade
                 )
-            return FilaResposta(fila=repositorio.listar_fila())
+            fila = repositorio.listar_fila()
+        for item in fila:
+            nome = repositorio.nome_do_paciente(item["paciente_token"])
+            item["vulnerabilidade"] = mascarar_entrada(item["vulnerabilidade"], [nome])[0]
+        return FilaResposta(fila=fila)
 
     @mcp.tool()
     def reservar_medicamento(
