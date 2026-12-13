@@ -18,17 +18,20 @@ from sentinela.domain.value_objects.triagem import (
 
 @dataclass(frozen=True, slots=True)
 class FichaTecnicaTriagem:
-    """Dados de entrada já anonimizados por tokens reversíveis (ex.: [PACIENTE_1])."""
+    """Dados de entrada já anonimizados por tokens reversíveis (ex.: [PACIENTE_1] ou PAC-0001)."""
 
     paciente_token: str
     queixa_principal: str
     idade: int | None = None
     sexo: str | None = None
     gestante_ou_puerpera: bool = False
+    semanas_gestacao: int | None = None
     observacoes_enfermagem: str = ""
     sinais_vitais: SinaisVitais | None = None
     medicacoes_relatadas: tuple[str, ...] = ()
     alergias_relatadas_triagem: tuple[str, ...] = ()
+    nega_alergias: bool = False
+    comorbidades_relatadas: tuple[str, ...] = ()
 
     def inferir_escopo_manchester(self) -> EscopoManchester:
         """Infere o escopo prioritário do Protocolo de Manchester a partir da ficha."""
@@ -167,7 +170,7 @@ class PropostaAgendamento:
 
 @dataclass(frozen=True, slots=True)
 class ParecerApoioClinico:
-    """Saída consolidada do Especialista 3 (Agente de Apoio Clínico, Agenda & Fila)."""
+    """Saída consolidada legada (mantida para compatibilidade de contrato)."""
 
     paciente_token: str
     cor_final: CorManchester
@@ -178,3 +181,95 @@ class ParecerApoioClinico:
     proposta_fila: PropostaFila
     proposta_agendamento: PropostaAgendamento
     status_hitl: StatusHitl = StatusHitl.PENDENTE_APROVACAO
+
+
+@dataclass(frozen=True, slots=True)
+class ExtracaoTriagem:
+    """Sintomas, medicações e sinais de alerta extraídos da ficha de triagem preenchida."""
+
+    sintomas_identificados: tuple[str, ...] = ()
+    medicacoes_citadas: tuple[str, ...] = ()
+    sinais_alerta_triagem: tuple[str, ...] = ()
+    observacoes_triagem: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class ResultadoTriagemFila:
+    """Saída do Especialista 1 (Agente de Triagem & Fila — Manchester + proposta HITL)."""
+
+    paciente_token: str
+    cor: CorManchester
+    escopo_aplicado: EscopoManchester
+    fluxograma_manchester: str
+    discriminadores_positivos: tuple[str, ...]
+    tempo_alvo_minutos: int
+    justificativa_triagem: str
+    extracao_triagem: ExtracaoTriagem
+    proposta_fila: PropostaFila
+    sinais_alerta_identificados: tuple[str, ...] = ()
+    fontes_rag: tuple[str, ...] = ()
+    status_hitl: StatusHitl = StatusHitl.PENDENTE_APROVACAO
+
+
+@dataclass(frozen=True, slots=True)
+class ItemEstoqueMedicamento:
+    """Situação de estoque e demanda por faixa etária via MCP verificar_estoque_e_demanda (P1)."""
+
+    medicamento_id: int
+    principio_ativo: str
+    apresentacao: str
+    quantidade_estoque: int
+    disponivel: int
+    estoque_minimo: int
+    abaixo_do_minimo: bool
+    consumo_por_faixa: dict[str, int] = field(default_factory=dict)
+    media_diaria: float = 0.0
+    dias_de_cobertura: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PropostaReservaMedicamento:
+    """Sugestão de reserva de medicamento na farmácia (sujeita a aprovação humana HITL)."""
+
+    medicamento_id: int
+    principio_ativo: str
+    quantidade: int = 1
+    eh_substituto: bool = False
+    motivo: str = ""
+    status_hitl: StatusHitl = StatusHitl.PENDENTE_APROVACAO
+
+
+@dataclass(frozen=True, slots=True)
+class AnaliseMedicamentos:
+    """Saída do Especialista 2 (Medicamentos: estoque, cobertura, substitutos e reserva)."""
+
+    medicamento_prescrito: str
+    estoque_do_prescrito: ItemEstoqueMedicamento | None
+    disponivel_em_estoque: bool
+    cobertura_por_faixa_resumo: str
+    substitutos_sugeridos: tuple[str, ...] = ()
+    proposta_reserva: PropostaReservaMedicamento | None = None
+    observacoes_farmacia: str = ""
+    fontes_rag: tuple[str, ...] = ()
+    status_hitl: StatusHitl = StatusHitl.PENDENTE_APROVACAO
+
+
+@dataclass(frozen=True, slots=True)
+class ParecerSeguranca:
+    """Saída do Especialista 3 (Agente de Segurança & Parecer).
+
+    Focado estritamente em segurança do paciente e apoio à triagem/medicação:
+    não altera classificação de risco nem fila e não realiza ato médico (sem clinicar).
+    """
+
+    paciente_token: str
+    historico: HistoricoPaciente
+    alertas: tuple[AlertaSegurancaClinica, ...]
+    resumo_seguranca_triagem: str
+    pontos_atencao: tuple[str, ...] = ()
+    alergias_nao_informadas: bool = False
+    fontes_rag: tuple[str, ...] = ()
+
+    @property
+    def possui_alerta_critico(self) -> bool:
+        return any(a.gravidade == GravidadeAlerta.CRITICA for a in self.alertas)

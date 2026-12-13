@@ -6,8 +6,8 @@ from typing import Protocol, runtime_checkable
 
 from sentinela.domain.entities import (
     HistoricoPaciente,
+    ItemEstoqueMedicamento,
     ItemFilaAtendimento,
-    SlotAgendaMedica,
 )
 
 
@@ -16,22 +16,23 @@ class ClinicalMcpReadPort(Protocol):
     """Contrato somente-leitura consumido pelos Especialistas de P2.
 
     Nota arquitetural (PROPOSTA.md §4): os especialistas NUNCA executam escrita
-    autônoma na fila ou na agenda; apenas leem o estado via MCP e preparam propostas
-    sujeitas ao interrupt() de Human-in-the-Loop (HITL) orquestrado por P3.
+    autônoma no histórico, na fila ou na farmácia; apenas leem o estado via MCP e
+    preparam propostas sujeitas ao interrupt() de Human-in-the-Loop (HITL)
+    orquestrado por P3.
     """
 
     def consultar_historico_paciente(self, paciente_token: str) -> HistoricoPaciente:
         """Busca alergias, comorbidades, medicações em uso e atendimentos prévios."""
         ...
 
-    def consultar_agenda_medica(
-        self,
-        especialidade: str | None = None,
-        urgencia: str | None = None,
-    ) -> list[SlotAgendaMedica]:
-        """Lista slots disponíveis de agenda médica para consultas ou retornos."""
-        ...
-
     def listar_fila_atendimento(self) -> list[ItemFilaAtendimento]:
         """Lê o estado atual da fila de espera da unidade."""
+        ...
+
+    def verificar_estoque_e_demanda(
+        self,
+        principio_ativo: str | None = None,
+        dias: int = 30,
+    ) -> list[ItemEstoqueMedicamento]:
+        """Consulta estoque disponível, consumo por faixa etária e dias de cobertura."""
         ...

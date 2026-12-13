@@ -231,7 +231,6 @@ def _garantir_cabecalho_tabela(
     if not tem_linha_tabela:
         return texto_chunk
 
-    # Verifica se a primeira tabela encontrada no sub-chunk já possui separador de cabeçalho.
     idx_primeira_tabela = next(i for i, ln in enumerate(linhas) if _eh_linha_tabela(ln))
     PossuiCabecalho = (
         idx_primeira_tabela + 1 < len(linhas)
@@ -283,16 +282,12 @@ def _split_secao_com_preservacao_tabela(
         cab_tabela = mapa_tabelas[idx]
         acrescimo = len(linha) + (1 if atuais else 0)
 
-        # Prefere quebrar em fronteira de parágrafo (\n\n) quando já passou de 75% do chunk_size
-        # e o próximo bloco faria estourar em breve, ou sempre que ultrapassar chunk_size.
         if atuais and tam_atual + acrescimo > chunk_size:
-            # Remove linhas vazias nas pontas antes de fechar o sub-chunk.
             texto_fechado = "\n".join(item[0] for item in atuais).strip()
             primeiro_cab = next((item[1] for item in atuais if item[1] is not None), None)
             if texto_fechado:
                 sub_chunks.append(_garantir_cabecalho_tabela(texto_fechado, primeiro_cab))
 
-            # Calcula overlap por linhas inteiras (nunca corta linha de tabela ao meio).
             overlap_itens: list[tuple[str, tuple[str, str] | None]] = []
             if chunk_overlap > 0:
                 acc = 0
@@ -300,10 +295,8 @@ def _split_secao_com_preservacao_tabela(
                     if not prev_linha.strip():
                         if not overlap_itens:
                             continue
-                    # Evita carregar linha de cabeçalho/separador pura duplicada no overlap.
                     if prev_cab is not None and prev_linha.strip() in prev_cab:
                         continue
-                    # Só carrega overlap de tabela se a próxima linha continuar na mesma tabela.
                     if prev_cab is not None and prev_cab != cab_tabela:
                         break
                     custo = len(prev_linha) + (1 if overlap_itens else 0)
@@ -314,7 +307,6 @@ def _split_secao_com_preservacao_tabela(
                 overlap_itens.reverse()
 
             atuais = []
-            # Se estamos continuando uma tabela, semeia o cabeçalho + separador no topo!
             cab_continuacao = cab_tabela or (
                 overlap_itens[0][1] if overlap_itens else None
             )

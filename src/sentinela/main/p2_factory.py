@@ -1,4 +1,4 @@
-"""Composition Root da P2: monta RAG + VLM + 3 especialistas (imports lazy)."""
+"""Composition Root da P2: monta RAG (pgvector + Colab) + LLM + 3 especialistas (imports lazy)."""
 
 from __future__ import annotations
 
@@ -7,34 +7,46 @@ from dataclasses import dataclass
 from sentinela.application.ports import (
     ClinicalMcpReadPort,
     EmbeddingProviderPort,
+    MedicamentosSpecialistPort,
     NormativeRagPort,
+    SegurancaParecerSpecialistPort,
+    TriagemFilaSpecialistPort,
 )
-from sentinela.domain.entities import HistoricoPaciente, ItemFilaAtendimento, SlotAgendaMedica
+from sentinela.domain.entities import (
+    HistoricoPaciente,
+    ItemEstoqueMedicamento,
+    ItemFilaAtendimento,
+)
+from sentinela.infrastructure.llm.gemini_adapter import StructuredLlmPort
 from sentinela.main.config import SentinelaSettings, load_settings
 
 
-class NoOpClinicalMcpReadPort:
-    """Substituto seguro enquanto o servidor MCP de P1 não está injetado."""
+class NoOpClinicalMcpReadPort(ClinicalMcpReadPort):
+    """Substituto somente-leitura seguro enquanto o servidor MCP de P1 não está injetado."""
 
     def consultar_historico_paciente(self, paciente_token: str) -> HistoricoPaciente:
         return HistoricoPaciente(paciente_token=paciente_token)
 
-    def consultar_agenda_medica(
-        self, especialidade: str | None = None, urgencia: str | None = None
-    ) -> list[SlotAgendaMedica]:
-        return []
-
     def listar_fila_atendimento(self) -> list[ItemFilaAtendimento]:
         return []
 
+    def verificar_estoque_e_demanda(
+        self,
+        principio_ativo: str | None = None,
+        dias: int = 30,
+    ) -> list[ItemEstoqueMedicamento]:
+        return []
 
-@dataclass(frozen=True)
+
+@dataclass(frozen=True, slots=True)
 class P2ClinicalComponents:
+    """Pacote dos componentes de P2 prontos para injeção nos grafos LangGraph de P3."""
+
     rag: NormativeRagPort
     embedding: EmbeddingProviderPort
-    triagem: object
-    seguranca: object
-    apoio: object
+    triagem: TriagemFilaSpecialistPort
+    medicamentos: MedicamentosSpecialistPort
+    seguranca: SegurancaParecerSpecialistPort
 
 
 def build_p2_components(
@@ -42,16 +54,17 @@ def build_p2_components(
     mcp_port: ClinicalMcpReadPort | None = None,
     rag_port: NormativeRagPort | None = None,
     embedding_port: EmbeddingProviderPort | None = None,
+    llm_port: StructuredLlmPort | None = None,
 ) -> P2ClinicalComponents:
+    """Constrói o pipeline RAG + 3 Especialistas de P2 com inicialização lazy."""
     from sentinela.infrastructure.llm import (
-        ApoioClinicoFilaAgendaSpecialist,
         GeminiClinicalAdapter,
-        HistoricoSegurancaSpecialist,
-        TriagemVisaoSpecialist,
+        MedicamentosSpecialist,
+        SegurancaParecerSpecialist,
+        TriagemFilaSpecialist,
     )
     from sentinela.infrastructure.rag import (
         HttpColabEmbeddingAdapter,
-        HttpColabVisionPreprocessAdapter,
         PgVectorNormativeRepository,
     )
 
@@ -64,16 +77,12 @@ def build_p2_components(
         embedding_dim=cfg.rag_embedding_dim,
     )
     mcp = mcp_port or NoOpClinicalMcpReadPort()
-    gemini = GeminiClinicalAdapter(api_key=cfg.google_api_key, model=cfg.gemini_model)
-    pre = (
-        HttpColabVisionPreprocessAdapter.from_settings(cfg)
-        if cfg.colab_enable_vision_preprocess
-        else None
-    )
+    llm = llm_port or GeminiClinicalAdapter(api_key=cfg.google_api_key, model=cfg.gemini_model)
+
     return P2ClinicalComponents(
         rag=rag,
         embedding=embedding,
-        triagem=TriagemVisaoSpecialist(rag, gemini, gemini, pre, top_k=cfg.rag_top_k),
-        seguranca=HistoricoSegurancaSpecialist(rag, mcp, gemini),
-        apoio=ApoioClinicoFilaAgendaSpecialist(mcp, gemini),
+        triagem=TriagemFilaSpecialist(rag, mcp, llm, top_k=cfg.rag_top_k),
+        medicamentos=MedicamentosSpecialist(rag, mcp, llm),
+        seguranca=SegurancaParecerSpecialist(rag, mcp, llm),
     )
