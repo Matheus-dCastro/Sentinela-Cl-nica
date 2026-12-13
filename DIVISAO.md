@@ -28,19 +28,20 @@ Responsável pela persistência dos dados da unidade de saúde, pelas ferramenta
   * Modelar e criar as tabelas relacionais no banco **PostgreSQL** único da unidade (compatível com container Docker `pgvector` local ou instância online compartilhada como Neon/Supabase) para pacientes, históricos clínicos (alergias, comorbidades, medicações em uso, atendimentos prévios), fila de atendimento, estoque de medicamentos, consumo por faixa etária e reservas de medicamentos.
   * Criar script SQL/Python de *seed* com dados sintéticos realistas (sem dados reais, respeitando a LGPD).
 * **Servidor MCP Próprio:**
-  * Implementar e expor as 5 ferramentas determinísticas (rodando localmente na camada leve):
+  * Implementar e expor as 6 ferramentas determinísticas (rodando localmente na camada leve):
     * `consultar_historico_paciente`
     * `registrar_no_historico`
     * `gerenciar_fila_atendimento`
     * `verificar_estoque_e_demanda`
     * `reservar_medicamento`
+    * `confirmar_administracao`
   * Garantir validação de parâmetros e testes unitários das ferramentas.
 * **Segurança e Guardrails:**
-  * **Anonimização na Entrada (PII/PHI Masking):** Criar camada determinística antes de qualquer envio ao LLM ou ao túnel do Colab para mascarar nome completo, CPF e Cartão do SUS com tokens reversíveis (ex.: `[PACIENTE_1]`), fornecendo função de mapeamento/restauração para a interface (`P4`).
+  * **Anonimização na Entrada (PII/PHI Masking):** Criar camada determinística antes de qualquer envio ao LLM ou ao túnel do Colab para mascarar nome completo e CPF com tokens reversíveis (ex.: `[PACIENTE_1]`), fornecendo função de mapeamento/restauração para a interface (`P4`).
   * **Proteção contra Indirect Prompt Injection:** Isolar os textos livres da triagem e das indicações médicas em delimitadores XML e implementar guardrail de entrada para detectar/bloquear tentativas de manipulação (ex.: observação tentando forçar prioridade máxima).
 
 * **Diretórios sugeridos:** `src/database/`, `src/mcp_server/`, `src/security/`, `tests/test_mcp_and_security.py`.
-* **Critério de aceite:** Banco populado, servidor MCP respondendo às 5 tools de forma determinística e suíte de testes validando mascaramento reversível e bloqueio de prompt injections.
+* **Critério de aceite:** Banco populado, servidor MCP respondendo às 6 tools de forma determinística e suíte de testes validando mascaramento reversível e bloqueio de prompt injections.
 
 ---
 
@@ -66,6 +67,7 @@ Responsável por estruturar a base de conhecimento clínico no PostgreSQL (`pgve
     * Registrar no histórico (`registrar_no_historico`) o medicamento prescrito e outras indicações informadas pelo médico, com confirmação dele.
     * Verificar o estoque dos medicamentos prescritos e projetar sua duração por faixa etária (`verificar_estoque_e_demanda`).
     * Sugerir substituto quando houver falta e propor reserva (`reservar_medicamento`), sujeita a aprovação humana.
+    * A baixa no estoque só acontece quando o enfermeiro confirma que o paciente tomou o medicamento (`confirmar_administracao`).
   * **Agente de Segurança & Parecer:**
     * Cruzar os dados extraídos com `consultar_historico_paciente` (MCP de `P1`) e o RAG de Diretrizes/Bulário, inclusive para o medicamento prescrito e o substituto sugerido.
     * Redigir o parecer ao médico com alertas e recomendações. 
@@ -86,7 +88,7 @@ Responsável pelos contratos centrais de estado, pela construção das 3 arquite
   2. **Agente Único (ReAct + Reflexão):** Um único modelo com todas as ferramentas e etapa de autoavaliação antes da resposta final.
   3. **Sistema Multiagente (Supervisor + 3 Especialistas):** Agente Supervisor fazendo roteamento dinâmico e fatiamento de contexto.
 * **Memória e Human-in-the-Loop (HITL):**
-  * Configurar **LangGraph Checkpointer em PostgreSQL** (memória de curto prazo compartilhada no banco único) e pausa obrigatória com `interrupt()` antes de qualquer escrita via MCP (`registrar_no_historico`, `gerenciar_fila_atendimento`, `reservar_medicamento`), permitindo retomada após aprovação humana.
+  * Configurar **LangGraph Checkpointer em PostgreSQL** (memória de curto prazo compartilhada no banco único) e pausa obrigatória com `interrupt()` antes de qualquer escrita via MCP (`registrar_no_historico`, `gerenciar_fila_atendimento`, `reservar_medicamento`, `confirmar_administracao`), permitindo retomada após aprovação humana.
 * **Observabilidade e Avaliação (Evals):**
   * Integrar **Langfuse** ou **LangSmith** para rastrear latência, tokens (input/output) e custo estimado por 1.000 triagens (considerando execução local leve + chamadas de API/worker Colab).
   * Criar script automatizado de benchmark que executa o dataset de `P4` nas 3 arquiteturas e gera as tabelas comparativas (acerto de risco, detecção de alergias, checagem de estoque/substituição, ordenação da fila, bloqueio de ataques e custo-benefício) para justificar a arquitetura da entrega final.
@@ -112,6 +114,7 @@ Responsável pela experiência dos usuários finais (enfermeiro, médico e farma
   * Tela para o médico registrar o medicamento prescrito e outras indicações.
   * Painel clínico para o médico/enfermeiro visualizar classificação de risco, parecer estruturado e alertas críticos.
   * Painel de farmácia com estoque, previsão de demanda por faixa etária e aprovação de reservas.
+  * Tela para o enfermeiro confirmar a administração do medicamento (baixa no estoque).
   * **Fila Interativa com HITL:** Botões para aprovar, reordenar manualmente ou rejeitar a sugestão antes de efetivar a gravação no banco.
 * **Empacotamento, Túnel de Demonstração e Documentação:**
   * Configurar **Dockerfile** (API/UI e PostgreSQL + `pgvector` com SQL de init) e **Docker Compose** integrando UI, API local, servidor MCP e banco persistente (com opção de apontar para banco online como Neon/Supabase via `.env`).
@@ -126,7 +129,7 @@ Responsável pela experiência dos usuários finais (enfermeiro, médico e farma
 
 Para que **`P1`**, **`P2`**, **`P3`** e **`P4`** trabalhem em paralelo sem esperar uns pelos outros, o grupo deve fechar no início do projeto um arquivo de contratos compartilhados (`src/schemas/`):
 
-1. **Assinatura das Tools MCP (`P1` -> `P2`, `P3`):** Nomes exatos, parâmetros de entrada e JSON de retorno das 5 ferramentas.
+1. **Assinatura das Tools MCP (`P1` -> `P2`, `P3`):** Nomes exatos, parâmetros de entrada e JSON de retorno das 6 ferramentas.
 2. **Schema `TriagemState` e Saídas Pydantic (`P3` <-> `P2`, `P4`):** Estrutura exata do objeto de entrada (ficha + `thread_id`), do parecer clínico, dos alertas de segurança, da situação de estoque/substituto e do payload de pausa/retomada do HITL.
 3. **Interface de Anonimização (`P1` -> `P3`, `P4`):** Função `mascarar_entrada(texto)` retornando `(texto_mascarado, mapa_tokens)` e `restaurar_dados(texto, mapa_tokens)`.
 4. **Formato do Dataset de Evals (`P4` -> `P3`):** JSON/CSV padrão contendo `id`, `categoria` (`rotina`/`complexo`/`adversarial`), `ficha` e `gabarito_esperado`.
@@ -140,6 +143,6 @@ Para que **`P1`**, **`P2`**, **`P3`** e **`P4`** trabalhem em paralelo sem esper
 | :--- | :--- | :--- | :--- | :--- |
 | **Fase 0: Preparação de Ambientes** | SQL do banco relacional + variáveis `.env` | Setup PostgreSQL/`pgvector` + `.env` + ambiente Colab (`bge-m3`/túnel) | Configuração de ambiente Python + Langfuse/LangSmith | Dockerfile Postgres/`pgvector` + Docker Compose base + `.env.example` |
 | **Fase 1: Fundações** | Seeds + esqueleto MCP | Chunking Markdown + ingestão única no `pgvector` + API Colab (`/health`, `/embed`) | Schemas Pydantic + `TriagemState` + esqueleto dos grafos | Esqueleto FastAPI + protótipo da UI + início do dataset (15 casos) |
-| **Fase 2: Núcleo** | 5 tools MCP + PII masking + guardrail XML/injection | Retriever com pré-filtro + extração via LLM + lógica dos 3 especialistas | Implementação das 3 arquiteturas + Checkpointer PostgreSQL + `interrupt()` HITL | Endpoints completos + tela de fila HITL + fechamento do dataset (30–40 casos) |
+| **Fase 2: Núcleo** | 6 tools MCP + PII masking + guardrail XML/injection | Retriever com pré-filtro + extração via LLM + lógica dos 3 especialistas | Implementação das 3 arquiteturas + Checkpointer PostgreSQL + `interrupt()` HITL | Endpoints completos + tela de fila HITL + fechamento do dataset (30–40 casos) |
 | **Fase 3: Integração & Evals** | Testes de segurança e integração MCP | Ajuste fino de prompts, chunking e pré-processamentos no Colab | Execução do benchmark comparativo nas 3 arquiteturas | Integração UI <-> FastAPI <-> Grafo vencedor + Docker Compose completo |
 | **Fase 4: Demo & Replicação** | Validação final dos dados e logs de segurança | Revisão da qualidade clínica das respostas e checklist do Colab | Análise da matriz custo-benefício e escolha da arquitetura | Setup do túnel de demo presencial + testes ponta a ponta + `README.md` completo |

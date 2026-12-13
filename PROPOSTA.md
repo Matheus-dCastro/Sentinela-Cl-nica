@@ -5,7 +5,7 @@
 Em unidades de urgência (prontos-socorros e UPAs), o processo de acolhimento exige cruzar rapidamente as informações colhidas na triagem, protocolos clínicos de urgência, o histórico prévio do paciente e a disponibilidade de medicamentos na farmácia da unidade. Fazer isso manualmente gera gargalos na fila, risco de desconsiderar alergias ou comorbidades graves, risco de prescrever itens em falta e sobrecarga na priorização de atendimentos.
 
 * **Usuários identificáveis:**
-  1. **Enfermeiro(a) de Triagem:** Preenche a triagem (queixa, sinais vitais, doenças pré-existentes, alergias e medicações em uso), que alimenta o histórico do paciente, recebe a classificação de risco e valida a sugestão de ordem da fila.
+  1. **Enfermeiro(a) de Triagem:** Preenche a triagem (queixa, sinais vitais, doenças pré-existentes, alergias e medicações em uso), que alimenta o histórico do paciente, recebe a classificação de risco e valida a sugestão de ordem da fila. Depois, confirma que o paciente tomou o medicamento, o que dá baixa no estoque.
   2. **Médico(a) Plantonista:** Recebe um resumo estruturado do quadro clínico, alertas de alergias, comorbidades e interações clínicas relevantes, registra no sistema o medicamento prescrito e outras indicações e recebe sugestões de substituição terapêutica quando o medicamento estiver em falta.
   3. **Farmacêutico(a) / Gestor(a) da Unidade:** Acompanha a previsão de cobertura do estoque por faixa etária e aprova as reservas de medicamentos.
 
@@ -26,6 +26,7 @@ Em unidades de urgência (prontos-socorros e UPAs), o processo de acolhimento ex
   * `gerenciar_fila_atendimento`: Lê e atualiza a ordem sugerida da fila de espera (somente na etapa de triagem).
   * `verificar_estoque_e_demanda`: Consulta a contagem atual de medicamentos e projeta a duração do estoque cruzando o consumo histórico com a distribuição por faixa etária.
   * `reservar_medicamento`: Registra a reserva de um medicamento após aprovação humana.
+  * `confirmar_administracao`: Após a confirmação do enfermeiro de que o paciente tomou o medicamento, dá baixa no estoque e registra o consumo.
 
 * **Memória:**
   * *Curto Prazo (LangGraph Checkpointer em PostgreSQL):* Mantém o contexto da triagem em andamento e o estado pausado aguardando aprovação humana.
@@ -57,7 +58,7 @@ O núcleo da solução opera com um padrão **Supervisor + Especialistas** em **
 
 Como o sistema lida com saúde e dados pessoais, a arquitetura incorpora travas rígidas:
 
-* **Anonimização na Entrada (PII/PHI Masking):** Camada determinística antes do LLM que mascara nome completo, CPF e Cartão do SUS por tokens reversíveis (`[PACIENTE_1]`), restaurando os dados apenas na interface local do profissional.
+* **Anonimização na Entrada (PII/PHI Masking):** Camada determinística antes do LLM que mascara nome completo e CPF por tokens reversíveis (`[PACIENTE_1]`), restaurando os dados apenas na interface local do profissional.
 * **Proteção contra Indirect Prompt Injection:** Textos livres da triagem e das indicações médicas são isolados em delimitadores XML e validados por um guardrail de entrada para impedir comandos maliciosos (ex.: observação tentando forçar prioridade máxima na fila).
 * **Human-in-the-Loop (HITL) Obrigatório:** O sistema **nunca** altera a fila oficial, reserva ou libera medicamentos de forma autônoma. Usando `interrupt()` do LangGraph, o fluxo pausa e exige a aprovação explícita do enfermeiro, médico ou farmacêutico na interface antes de efetivar qualquer escrita via MCP.
 
@@ -94,6 +95,7 @@ Para atender aos critérios da disciplina, implementaremos exatamente as mesmas 
 * **Worker de GPU (Google Colab Pro):** Notebook stateless conectado via túnel HTTPS (`ngrok` / `Cloudflare Tunnel`) com `X-API-Key` e `GET /health` para vetorização (`BAAI/bge-m3`) e processamentos pesados sob demanda.
 * **Interface Web Local (Streamlit ou React):**
   * Tela de triagem para o enfermeiro preencher ou selecionar a ficha técnica;
+  * Tela para o enfermeiro confirmar a administração do medicamento;
   * Tela para o médico registrar o medicamento prescrito e outras indicações;
   * Painel de observabilidade para o médico/enfermeiro visualizar o parecer clínico, classificação de risco, alertas de alergia/comorbidades, situação do estoque e previsão de demanda por faixa etária;
   * **Fila Interativa com Aprovação Humana (HITL):** Botões para aprovar, reordenar manualmente ou rejeitar a sugestão dos agentes antes de gravar no sistema.
@@ -103,7 +105,7 @@ Para atender aos critérios da disciplina, implementaremos exatamente as mesmas 
 
 ## 7. Divisão Sugerida de Tarefas para o Grupo
 
-1. **Dados, PostgreSQL, Servidor MCP e Segurança:** Modelar o banco PostgreSQL (pacientes, históricos, fila, estoque, reservas), estruturar as 5 ferramentas MCP e implementar anonimização PII/PHI + guardrails contra prompt injection.
+1. **Dados, PostgreSQL, Servidor MCP e Segurança:** Modelar o banco PostgreSQL (pacientes, históricos, fila, estoque, reservas), estruturar as 6 ferramentas MCP e implementar anonimização PII/PHI + guardrails contra prompt injection.
 2. **RAG (`pgvector` + Colab) e Especialistas:** Preparar o chunking estrutural em Markdown de `data/normas/`, executar a ingestão e o worker de embedding (`BAAI/bge-m3`, 1024d) e processamento pesado no Google Colab Pro, implementar o retriever com pré-filtragem e a lógica dos 3 especialistas.
 3. **Arquiteturas LangGraph (Workflow, Agente Único e Multiagente) e Evals:** Implementar os três grafos compartilhando as mesmas ferramentas, schemas Pydantic, Checkpointer PostgreSQL e nós de HITL, além dos benchmarks com Langfuse/LangSmith.
 4. **API FastAPI, Interface Web Local, Dataset e Documentação de Ambiente:** Desenvolver a API local e a tela de triagem/aprovação humana, montar os 30–40 casos de teste, empacotar no Docker Compose (incluindo túnel opcional para demo) e documentar no `README.md` como replicar o experimento.

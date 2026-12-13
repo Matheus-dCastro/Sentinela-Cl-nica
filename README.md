@@ -33,7 +33,7 @@ Sentinela-Cl-nica/
 │       │   └── services/                # Casos de uso (IniciarTriagem, ConsultarTriagem, AplicarDecisaoHITL)
 │       ├── infrastructure/              # Adaptadores de saída (Driven Adapters)
 │       │   ├── db/                      # Conexão PostgreSQL, tabelas relacionais e seeds (P1)
-│       │   ├── mcp/                     # Servidor e cliente MCP com as 5 tools determinísticas (P1)
+│       │   ├── mcp/                     # Servidor e cliente MCP com as 6 tools determinísticas (P1)
 │       │   ├── security/                # Mascaramento PII/PHI reversível + guardrail XML/injection (P1)
 │       │   ├── rag/                     # Chunker Markdown, PgVectorRepository, HttpColabEmbeddingAdapter (P2)
 │       │   ├── llm/                     # Adaptadores LLM e lógica dos 3 especialistas clínicos (P2)
