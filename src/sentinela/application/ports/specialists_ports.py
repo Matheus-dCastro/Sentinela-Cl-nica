@@ -69,9 +69,6 @@ class SegurancaParecerSpecialistPort(Protocol):
         ...
 
 
-# ---------------------------------------------------------------------------
-# Portas legadas mantidas para compatibilidade de imports durante transição
-# ---------------------------------------------------------------------------
 @runtime_checkable
 class TriagemVisaoSpecialistPort(Protocol):
     """Porta legada (use TriagemFilaSpecialistPort)."""

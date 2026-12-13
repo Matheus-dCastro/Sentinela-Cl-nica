@@ -156,7 +156,6 @@ class TriagemFilaSpecialist(TriagemFilaSpecialistPort):
         extracao_schema = self._llm.generate_structured(sistema, prompt, ExtracaoTriagemSchema)
         extracao = extracao_schema.to_domain()
 
-        # Garante que queixa e medicações relatadas na ficha não se percam na extração.
         sintomas = tuple(
             _unicos(
                 [
@@ -247,7 +246,6 @@ class TriagemFilaSpecialist(TriagemFilaSpecialistPort):
         )
         decisao = self._llm.generate_structured(sistema, prompt, DecisaoTriagemFilaSchema)
 
-        # A posição na fila é sempre calculada por regra determinística a partir da cor definida.
         vulneravel = _paciente_vulneravel(ficha)
         posicao_deterministica = calcular_posicao_fila_sugerida(
             decisao.cor, fila_atual, vulneravel=vulneravel
@@ -443,7 +441,6 @@ class SegurancaParecerSpecialist(SegurancaParecerSpecialistPort):
         crianca = ficha.idade is not None and ficha.idade < 14
         gestante = ficha.gestante_ou_puerpera or historico.gestante
 
-        # Regra de segurança da P1: 'nao_informado' nunca equivale a ausência de alergias.
         alergias_nao_informadas = (
             alergias_status == "nao_informado" and not ficha.nega_alergias and len(alergias) == 0
         )

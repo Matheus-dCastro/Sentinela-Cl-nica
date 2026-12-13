@@ -192,12 +192,10 @@ def test_especialista_triagem_fila_classifica_e_calcula_posicao_deterministica(
 
     assert res.cor == CorManchester.LARANJA
     assert res.escopo_aplicado == EscopoManchester.OBSTETRICIA
-    # Regra obstétrica oficial: LARANJA = 15 min (e não 10 min)
     assert res.tempo_alvo_minutos == 15
     assert res.proposta_fila.posicao_sugerida == 2
     assert res.status_hitl == StatusHitl.PENDENTE_APROVACAO
     assert res.fontes_rag
-    # Verifica que todas as chamadas reforçam a restrição de não clinicar
     assert all("NÃO" in sys_prompt for sys_prompt, _, _ in llm.chamadas)
 
 
@@ -206,7 +204,6 @@ def test_calcular_posicao_fila_respeita_vulnerabilidade_na_mesma_cor() -> None:
         ItemFilaAtendimento("[PACIENTE_A]", CorManchester.AMARELO, 1, 30, ""),
         ItemFilaAtendimento("[PACIENTE_B]", CorManchester.VERDE, 2, 10, ""),
     ]
-    # Gestante/idoso/criança (vulneravel=True) passa à frente de não-vulnerável na mesma cor
     assert calcular_posicao_fila_sugerida(CorManchester.AMARELO, fila, vulneravel=True) == 1
     assert calcular_posicao_fila_sugerida(CorManchester.AMARELO, fila, vulneravel=False) == 2
 
@@ -267,7 +264,6 @@ def test_especialista_medicamentos_propoe_substituto_em_falta_e_valida_id_dispon
     assert analise.proposta_reserva.eh_substituto is True
     assert analise.proposta_reserva.status_hitl == StatusHitl.PENDENTE_APROVACAO
 
-    # Se o LLM alucinar um ID sem saldo (id=1 tem disponivel=0), to_domain bloqueia a reserva!
     llm_alucinado = _FakeStructuredLlm(
         {
             AnaliseMedicamentosSchema: AnaliseMedicamentosSchema(
@@ -333,7 +329,6 @@ def test_especialista_seguranca_emite_alertas_sem_alterar_fila_nem_clinicar(
     assert parecer.alergias_nao_informadas is False
     assert parecer.alertas[0].tipo == TipoAlertaClinico.ALERGIA
     assert parecer.fontes_rag
-    # Garante que ParecerSeguranca não possui campos de reclassificação de risco nem fila
     assert not hasattr(parecer, "risco_reclassificado")
     assert not hasattr(parecer, "proposta_fila")
 

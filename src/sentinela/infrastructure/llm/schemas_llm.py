@@ -47,9 +47,6 @@ def _clean_tuple(values: Sequence[str]) -> tuple[str, ...]:
     return tuple(vistos.keys())
 
 
-# ---------------------------------------------------------------------------
-# Especialista 1: Triagem & Fila (foco reforçado na triagem Manchester, sem clinicar)
-# ---------------------------------------------------------------------------
 class ExtracaoTriagemSchema(BaseModel):
     """Extração estruturada da ficha de triagem preenchida pelo enfermeiro."""
 
@@ -157,9 +154,6 @@ class DecisaoTriagemFilaSchema(BaseModel):
         )
 
 
-# ---------------------------------------------------------------------------
-# Especialista 2: Medicamentos (estoque, cobertura por faixa etária, substituto e reserva HITL)
-# ---------------------------------------------------------------------------
 class AnaliseMedicamentosSchema(BaseModel):
     """Contrato estruturado do Especialista de Medicamentos (sem prescrever/clinicar)."""
 
@@ -212,7 +206,6 @@ class AnaliseMedicamentosSchema(BaseModel):
             estoque_do_prescrito is not None and estoque_do_prescrito.disponivel >= qtd_segura
         )
 
-        # Filtra substitutos garantindo que não repete o prescrito e removendo vazios.
         chave_prescrito = medicamento_prescrito.strip().casefold()
         substitutos_limpos = tuple(
             s
@@ -254,9 +247,6 @@ class AnaliseMedicamentosSchema(BaseModel):
         )
 
 
-# ---------------------------------------------------------------------------
-# Especialista 3: Segurança & Parecer (sem alterar risco/fila e sem clinicar)
-# ---------------------------------------------------------------------------
 class AlertaSegurancaSchema(BaseModel):
     """Contrato estruturado de alerta de segurança do paciente."""
 
@@ -344,9 +334,6 @@ class ParecerSegurancaSchema(BaseModel):
         )
 
 
-# ---------------------------------------------------------------------------
-# Schemas legados mantidos para compatibilidade de imports
-# ---------------------------------------------------------------------------
 class ExtracaoVisaoSchema(BaseModel):
     """Schema legado (mantido para compatibilidade)."""
 
