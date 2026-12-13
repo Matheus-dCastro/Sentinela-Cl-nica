@@ -1,0 +1,326 @@
+"""Serviço que liga a API ao repositório (banco) e ao motor clínico.
+
+Regras de ouro do projeto, que este serviço faz valer:
+- a triagem só é gravada, e o paciente só entra na fila, depois da decisão humana;
+- reservar não baixa o estoque, só a confirmação da administração baixa;
+- o motor (IA) nunca recebe nome nem CPF.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import date
+from typing import Any, Protocol
+
+from sentinela.controllers.http.schemas import (
+    AdministracaoIn,
+    AnalisePrescricaoIn,
+    AnalisePrescricaoOut,
+    AprovarReservaIn,
+    DecisaoFilaIn,
+    EstoqueItemOut,
+    FichaIn,
+    HistoricoOut,
+    ItemFilaOut,
+    PacienteIn,
+    PacienteOut,
+    PacienteResumoOut,
+    PrescricaoIn,
+    PrescricaoOut,
+    PropostaFilaOut,
+    ReservaOut,
+    StatusTriagem,
+    TriagemOut,
+)
+from sentinela.controllers.http.servico import (
+    EntradaInvalida,
+    ErroDeNegocio,
+    EstadoInvalido,
+    NaoEncontrado,
+)
+from sentinela.domain.entities import HistoricoPaciente
+from sentinela.domain.exceptions import (
+    FerramentaMcpError,
+    ValidacaoClinicaError,
+    ViolacaoHitlError,
+)
+from sentinela.main.motor_clinico import MotorClinico
+
+
+class Repositorio(Protocol):
+    """O que o serviço usa de `RepositorioClinico` (ou do repositório em memória)."""
+
+    def cadastrar_paciente(
+        self,
+        nome: str,
+        cpf: str | None = None,
+        data_nascimento: date | None = None,
+        sexo: str | None = None,
+    ) -> str: ...
+
+    def buscar_paciente(self, termo: str) -> list[dict[str, Any]]: ...
+
+    def obter_paciente(self, paciente_token: str) -> dict[str, Any]: ...
+
+    def consultar_historico(self, paciente_token: str) -> tuple[HistoricoPaciente, str]: ...
+
+    def consultar_estoque(
+        self, principio_ativo: str | None = None, dias: int = 30
+    ) -> list[dict[str, Any]]: ...
+
+    def registrar_no_historico(
+        self,
+        paciente_token: str,
+        registrado_por: str,
+        profissional: str,
+        *,
+        alergias: Sequence[str] = (),
+        nega_alergias: bool = False,
+        comorbidades: Sequence[str] = (),
+        medicacoes_em_uso: Sequence[str] = (),
+        queixa_principal: str | None = None,
+        sinais_vitais: dict[str, float] | None = None,
+        gestante: bool = False,
+        observacoes: str = "",
+        cor: str | None = None,
+        atendimento_id: int | None = None,
+        indicacoes_medicas: str = "",
+        prescricoes: Sequence[dict[str, str]] = (),
+    ) -> dict[str, Any]: ...
+
+    def listar_fila(self) -> list[dict[str, Any]]: ...
+
+    def inserir_na_fila(
+        self, atendimento_id: int, posicao: int, aprovado_por: str, vulnerabilidade: str = ""
+    ) -> None: ...
+
+    def reservar_medicamento(
+        self, prescricao_id: int, medicamento_id: int, quantidade: int, aprovado_por: str
+    ) -> int: ...
+
+    def confirmar_administracao(self, reserva_id: int, enfermeiro: str, tomou: bool) -> str: ...
+
+
+@dataclass
+class _Triagem:
+    ficha: FichaIn
+    proposta: PropostaFilaOut
+    status: StatusTriagem = "aguardando_aprovacao_fila"
+    atendimento_id: int | None = None
+    posicao_final: int | None = None
+
+
+@contextmanager
+def _traduzindo_erros() -> Iterator[None]:
+    """Converte os erros do repositório nos erros que a API sabe responder."""
+    try:
+        yield
+    except ErroDeNegocio:
+        raise
+    except (ValidacaoClinicaError, ViolacaoHitlError) as erro:
+        raise EntradaInvalida(str(erro)) from None
+    except FerramentaMcpError as erro:
+        texto = str(erro).casefold()
+        if "já " not in texto and any(
+            t in texto for t in ("não encontrado", "inexistente", "não existe", "não cadastrado")
+        ):
+            raise NaoEncontrado(str(erro)) from None
+        raise EstadoInvalido(str(erro)) from None
+
+
+class ServicoClinico:
+    """Implementa `ServicoAtendimento` sobre um repositório e um motor clínico."""
+
+    def __init__(self, repositorio: Repositorio, motor: MotorClinico) -> None:
+        self._repo = repositorio
+        self._motor = motor
+        self._lock = threading.RLock()
+        # A triagem aguardando decisão humana ainda não existe no banco; fica aqui.
+        # Quando o grafo da P3 tiver checkpointer, este estado passa para lá.
+        self._triagens: dict[str, _Triagem] = {}
+
+    # ------------------------------------------------------------------ pacientes
+    def cadastrar_paciente(self, paciente: PacienteIn) -> PacienteOut:
+        with _traduzindo_erros():
+            token = self._repo.cadastrar_paciente(
+                paciente.nome, paciente.cpf, paciente.data_nascimento, paciente.sexo
+            )
+        return PacienteOut(paciente_token=token)
+
+    def buscar_pacientes(self, termo: str) -> list[PacienteResumoOut]:
+        with _traduzindo_erros():
+            return [PacienteResumoOut(**linha) for linha in self._repo.buscar_paciente(termo)]
+
+    def obter_paciente(self, paciente_token: str) -> PacienteResumoOut:
+        with _traduzindo_erros():
+            return PacienteResumoOut(**self._repo.obter_paciente(paciente_token))
+
+    def historico_paciente(self, paciente_token: str) -> HistoricoOut:
+        with _traduzindo_erros():
+            historico, status = self._repo.consultar_historico(paciente_token)
+        return HistoricoOut(
+            paciente_token=historico.paciente_token,
+            alergias_status=status,  # type: ignore[arg-type]
+            alergias=list(historico.alergias),
+            comorbidades=list(historico.comorbidades),
+            medicacoes_em_uso=list(historico.medicacoes_em_uso),
+            atendimentos_previos=list(historico.atendimentos_previos),
+            gestante=historico.gestante,
+            idoso_ou_vulneravel=historico.idoso_ou_vulneravel,
+        )
+
+    # ------------------------------------------------------------ fase 1: triagem
+    def iniciar_triagem(self, ficha: FichaIn) -> TriagemOut:
+        historico = self.historico_paciente(ficha.paciente_token)
+        fila = self.listar_fila()
+        if any(item.paciente_token == ficha.paciente_token for item in fila):
+            raise EstadoInvalido("Este paciente já está na fila de atendimento.")
+        proposta = self._motor.classificar(ficha, historico, fila)
+        with self._lock:
+            triagem_id = f"TRI-{len(self._triagens) + 1:04d}"
+            self._triagens[triagem_id] = _Triagem(ficha=ficha, proposta=proposta)
+            return self._triagem_out(triagem_id)
+
+    def decidir_fila(self, triagem_id: str, decisao: DecisaoFilaIn) -> TriagemOut:
+        with self._lock:
+            triagem = self._obter_triagem(triagem_id)
+            if triagem.status != "aguardando_aprovacao_fila":
+                raise EstadoInvalido("Esta triagem já teve a fila decidida.")
+            if decisao.acao == "REJEITAR":
+                triagem.status = "fila_rejeitada"
+                return self._triagem_out(triagem_id)
+
+            ficha, proposta = triagem.ficha, triagem.proposta
+            tamanho_fila = len(self._repo.listar_fila())
+            alvo = (
+                proposta.posicao_sugerida if decisao.acao == "APROVAR" else decisao.posicao_manual
+            )
+            assert alvo is not None  # garantido pelo validador de DecisaoFilaIn
+            posicao = max(1, min(alvo, tamanho_fila + 1))
+
+            sinais = (
+                ficha.sinais_vitais.model_dump(exclude_none=True) if ficha.sinais_vitais else None
+            )
+            observacoes = ficha.observacoes_enfermagem
+            if decisao.observacao:
+                observacoes = f"{observacoes}\nDecisão da fila: {decisao.observacao}".strip()
+            with _traduzindo_erros():
+                registro = self._repo.registrar_no_historico(
+                    ficha.paciente_token,
+                    "enfermeiro",
+                    decisao.responsavel,
+                    alergias=ficha.alergias_relatadas_triagem,
+                    nega_alergias=ficha.nega_alergias,
+                    comorbidades=ficha.comorbidades_relatadas,
+                    medicacoes_em_uso=ficha.medicacoes_relatadas,
+                    queixa_principal=ficha.queixa_principal,
+                    sinais_vitais=sinais,
+                    gestante=ficha.gestante_ou_puerpera,
+                    observacoes=observacoes,
+                    cor=proposta.cor,
+                )
+                atendimento_id = int(registro["atendimento_id"])
+                triagem.atendimento_id = atendimento_id
+                self._repo.inserir_na_fila(
+                    atendimento_id, posicao, decisao.responsavel, proposta.vulnerabilidade
+                )
+            triagem.status = "fila_aprovada"
+            triagem.posicao_final = posicao
+            return self._triagem_out(triagem_id)
+
+    def listar_fila(self) -> list[ItemFilaOut]:
+        with _traduzindo_erros():
+            return [ItemFilaOut(**linha) for linha in self._repo.listar_fila()]
+
+    # ----------------------------------------------- fase 2: prescrição e reserva
+    def analisar_prescricao(
+        self, atendimento_id: int, dados: AnalisePrescricaoIn
+    ) -> AnalisePrescricaoOut:
+        self._exigir_na_fila(atendimento_id, dados.paciente_token)
+        historico = self.historico_paciente(dados.paciente_token)
+        estoque = self.listar_estoque()
+        analise = self._motor.analisar_prescricao(
+            atendimento_id, dados.medicamento, historico, estoque
+        )
+        return analise
+
+    def registrar_prescricao(self, atendimento_id: int, prescricao: PrescricaoIn) -> PrescricaoOut:
+        self._exigir_na_fila(atendimento_id, prescricao.paciente_token)
+        with _traduzindo_erros():
+            registro = self._repo.registrar_no_historico(
+                prescricao.paciente_token,
+                "medico",
+                prescricao.prescrito_por,
+                atendimento_id=atendimento_id,
+                indicacoes_medicas=prescricao.indicacoes_medicas,
+                prescricoes=[
+                    {"medicamento": prescricao.medicamento, "posologia": prescricao.posologia}
+                ],
+            )
+        nome = prescricao.medicamento.casefold()
+        medicamento_id = next(
+            (
+                i.medicamento_id
+                for i in self.listar_estoque()
+                if i.principio_ativo.casefold() == nome
+            ),
+            None,
+        )
+        return PrescricaoOut(
+            prescricao_id=int(registro["prescricao_ids"][0]),
+            atendimento_id=atendimento_id,
+            medicamento=prescricao.medicamento,
+            medicamento_id=medicamento_id,
+        )
+
+    def aprovar_reserva(self, prescricao_id: int, dados: AprovarReservaIn) -> ReservaOut:
+        with _traduzindo_erros():
+            reserva_id = self._repo.reservar_medicamento(
+                prescricao_id, dados.medicamento_id, dados.quantidade, dados.aprovado_por
+            )
+        return ReservaOut(reserva_id=reserva_id, status="reservada")
+
+    # ----------------------------------------------- fase 3: administração e estoque
+    def confirmar_administracao(self, reserva_id: int, dados: AdministracaoIn) -> ReservaOut:
+        with _traduzindo_erros():
+            status = self._repo.confirmar_administracao(reserva_id, dados.enfermeiro, dados.tomou)
+        return ReservaOut(reserva_id=reserva_id, status=status)  # type: ignore[arg-type]
+
+    def listar_estoque(
+        self, principio_ativo: str | None = None, dias: int = 30
+    ) -> list[EstoqueItemOut]:
+        with _traduzindo_erros():
+            linhas = self._repo.consultar_estoque(principio_ativo, dias)
+        return [
+            EstoqueItemOut(**linha, reservado=linha["quantidade_estoque"] - linha["disponivel"])
+            for linha in linhas
+        ]
+
+    # ---------------------------------------------------------------- auxiliares
+    def _obter_triagem(self, triagem_id: str) -> _Triagem:
+        triagem = self._triagens.get(triagem_id)
+        if triagem is None:
+            raise NaoEncontrado(f"Triagem {triagem_id} não encontrada.")
+        return triagem
+
+    def _triagem_out(self, triagem_id: str) -> TriagemOut:
+        t = self._triagens[triagem_id]
+        return TriagemOut(
+            triagem_id=triagem_id,
+            status=t.status,
+            proposta=t.proposta,
+            atendimento_id=t.atendimento_id,
+            posicao_final=t.posicao_final,
+        )
+
+    def _exigir_na_fila(self, atendimento_id: int, paciente_token: str) -> None:
+        """A prescrição parte de um atendimento que está na fila, do paciente informado."""
+        for item in self.listar_fila():
+            if item.atendimento_id == atendimento_id:
+                if item.paciente_token != paciente_token:
+                    raise EstadoInvalido("Este atendimento não é do paciente informado.")
+                return
+        raise NaoEncontrado(f"Atendimento {atendimento_id} não está na fila de atendimento.")
