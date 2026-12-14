@@ -17,7 +17,7 @@ from sentinela.domain.entities import (
     ItemEstoqueMedicamento,
     ItemFilaAtendimento,
 )
-from sentinela.infrastructure.llm.gemini_adapter import StructuredLlmPort
+from sentinela.infrastructure.llm.groq_adapter import StructuredLlmPort
 from sentinela.main.config import SentinelaSettings, load_settings
 
 
@@ -58,7 +58,7 @@ def build_p2_components(
 ) -> P2ClinicalComponents:
     """Constrói o pipeline RAG + 3 Especialistas de P2 com inicialização lazy."""
     from sentinela.infrastructure.llm import (
-        GeminiClinicalAdapter,
+        GroqClinicalAdapter,
         MedicamentosSpecialist,
         SegurancaParecerSpecialist,
         TriagemFilaSpecialist,
@@ -77,7 +77,12 @@ def build_p2_components(
         embedding_dim=cfg.rag_embedding_dim,
     )
     mcp = mcp_port or NoOpClinicalMcpReadPort()
-    llm = llm_port or GeminiClinicalAdapter(api_key=cfg.google_api_key, model=cfg.gemini_model)
+    llm = llm_port or GroqClinicalAdapter(
+        api_key=cfg.groq_keys_list,
+        model=cfg.groq_model,
+        fallback_models=cfg.groq_fallback_models_list,
+        timeout_seconds=cfg.groq_timeout_seconds,
+    )
 
     return P2ClinicalComponents(
         rag=rag,

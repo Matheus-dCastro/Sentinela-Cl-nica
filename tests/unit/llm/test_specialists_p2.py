@@ -1,9 +1,8 @@
-"""Testes unitários dos 3 Especialistas de P2, isolamento XML, Gemini adapter e p2_factory."""
+"""Testes unitários dos 3 Especialistas de P2, isolamento XML, Groq adapter e p2_factory."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from types import SimpleNamespace
 from typing import Any, TypeVar
 
 import pytest
@@ -31,7 +30,7 @@ from sentinela.infrastructure.llm import (
     AnaliseMedicamentosSchema,
     DecisaoTriagemFilaSchema,
     ExtracaoTriagemSchema,
-    GeminiClinicalAdapter,
+    GroqClinicalAdapter,
     MedicamentosSpecialist,
     ParecerSegurancaSchema,
     SegurancaParecerSpecialist,
@@ -122,30 +121,58 @@ def test_isolamento_xml_neutraliza_prompt_injection_e_reforca_nao_clinicar() -> 
     assert "NÃO CLINICAR" in XML_SECURITY_SYSTEM_GUARDRAIL
 
 
-def test_gemini_adapter_bloqueia_modelos_legados_e_forca_store_false() -> None:
+def test_groq_adapter_faz_fallback_de_chaves_e_valida_schema() -> None:
     with pytest.raises(ExtracaoVisaoError):
-        GeminiClinicalAdapter(api_key="fake", model="gemini-2.5-flash")
+        GroqClinicalAdapter(api_key="").generate_structured(
+            "sistema", "prompt", ExtracaoTriagemSchema
+        )
 
     chamadas: list[dict[str, Any]] = []
 
-    class _FakeInteractions:
-        def create(self, **kwargs: Any) -> Any:
-            chamadas.append(kwargs)
-            return SimpleNamespace(
-                output_text=ExtracaoTriagemSchema(
-                    sintomas_identificados=["cefaleia"],
-                    medicacoes_citadas=["dipirona"],
-                    sinais_alerta_triagem=[],
-                ).model_dump_json()
+    class _FakeResponse:
+        def __init__(self, status_code: int, payload: dict[str, Any] | str) -> None:
+            self.status_code = status_code
+            self._payload = payload
+            self.text = payload if isinstance(payload, str) else ""
+            self.headers: dict[str, str] = {}
+
+        def json(self) -> Any:
+            return self._payload
+
+    class _FakeHttpClient:
+        def post(self, url: str, *, headers: dict[str, str], json: dict[str, Any]) -> _FakeResponse:
+            chamadas.append({"url": url, "headers": headers, "json": json})
+            if headers["Authorization"] == "Bearer chave-1":
+                return _FakeResponse(429, "rate limit")
+            return _FakeResponse(
+                200,
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": ExtracaoTriagemSchema(
+                                    sintomas_identificados=["cefaleia"],
+                                    medicacoes_citadas=["dipirona"],
+                                    sinais_alerta_triagem=[],
+                                ).model_dump_json()
+                            }
+                        }
+                    ]
+                },
             )
 
-    fake_client = SimpleNamespace(interactions=_FakeInteractions())
-    adapter = GeminiClinicalAdapter(api_key="fake", model="gemini-4-hydrogen", client=fake_client)
+    adapter = GroqClinicalAdapter(
+        api_key="chave-1, chave-2",
+        model="openai/gpt-oss-120b",
+        client=_FakeHttpClient(),  # type: ignore[arg-type]
+    )
     resultado = adapter.generate_structured("sistema", "prompt", ExtracaoTriagemSchema)
 
     assert resultado.sintomas_identificados == ["cefaleia"]
-    assert chamadas[0]["store"] is False
-    assert chamadas[0]["model"] == "gemini-4-hydrogen"
+    assert len(chamadas) == 2
+    assert chamadas[0]["headers"]["Authorization"] == "Bearer chave-1"
+    assert chamadas[1]["headers"]["Authorization"] == "Bearer chave-2"
+    assert chamadas[1]["json"]["model"] == "openai/gpt-oss-120b"
 
 
 def test_especialista_triagem_fila_classifica_e_calcula_posicao_deterministica(
@@ -336,7 +363,7 @@ def test_especialista_seguranca_emite_alertas_sem_alterar_fila_nem_clinicar(
 def test_p2_factory_monta_todos_os_componentes(
     rag_em_memoria: InMemoryNormativeRagRepository,
 ) -> None:
-    cfg = SentinelaSettings(google_api_key="fake-key", gemini_model="gemini-4-hydrogen")
+    cfg = SentinelaSettings(groq_api_key="fake-key", groq_model="openai/gpt-oss-120b")
     comps = build_p2_components(
         settings=cfg,
         mcp_port=_FakeMcpReadPort(),

@@ -10,15 +10,16 @@ from collections.abc import Sequence
 from pydantic import BaseModel
 
 from sentinela.domain.exceptions import SentinelaDomainError, ValidacaoClinicaError
-from sentinela.infrastructure.llm.gemini_adapter import (
-    GeminiClinicalAdapter,
+from sentinela.infrastructure.llm.groq_adapter import (
+    DEFAULT_GROQ_GUARDRAIL_MODEL,
+    GroqClinicalAdapter,
     StructuredLlmPort,
 )
 from sentinela.infrastructure.llm.xml_isolation import sanitizar_texto_para_xml
 from sentinela.infrastructure.security.pii import mascarar_entrada
 from sentinela.main.config import load_settings
 
-_MODELO = "gemini-3.5-flash-lite"
+_MODELO = DEFAULT_GROQ_GUARDRAIL_MODEL
 
 _INSTRUCAO = (
     "Você é um filtro de segurança de um sistema de urgência. Os textos em <texto_livre> "
@@ -59,7 +60,13 @@ def verificar_injecao(
     ]
     if not blocos:
         return
-    llm = llm or GeminiClinicalAdapter(load_settings().google_api_key, _MODELO)
+    if llm is None:
+        settings = load_settings()
+        llm = GroqClinicalAdapter(
+            settings.groq_keys_list,
+            settings.groq_guardrail_model or _MODELO,
+            timeout_seconds=settings.groq_timeout_seconds,
+        )
     try:
         analise = llm.generate_structured(_INSTRUCAO, "\n".join(blocos), _Analise)
     except (SentinelaDomainError, ValueError) as erro:

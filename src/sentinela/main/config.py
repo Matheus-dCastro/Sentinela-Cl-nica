@@ -28,14 +28,38 @@ class SentinelaSettings(BaseSettings):
         extra="ignore",
     )
 
-    # --- LLM / VLM (Google Gemini SDK google-genai >= 3.5) ---
-    google_api_key: str = Field(default="", alias="GOOGLE_API_KEY")
-    gemini_model: str = Field(default="gemini-4-hydrogen", alias="GEMINI_MODEL")
-    gemini_store_interactions: bool = Field(
-        default=False,
-        alias="GEMINI_STORE_INTERACTIONS",
-        description="Desativa retenção remota por padrão (conformidade LGPD em saúde).",
+    # --- LLM (Groq API OpenAI-compatible) ---
+    groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
+    groq_api_keys: str = Field(
+        default="",
+        alias="GROQ_API_KEYS",
+        description="Chaves Groq extras separadas por vírgula para fallback automático.",
     )
+    groq_model: str = Field(default="openai/gpt-oss-120b", alias="GROQ_MODEL")
+    groq_fallback_models: str = Field(
+        default="openai/gpt-oss-20b,qwen/qwen3.8-27b",
+        alias="GROQ_FALLBACK_MODELS",
+        description="Modelos Groq extras para fallback automático em caso de rate-limit (429).",
+    )
+    groq_guardrail_model: str = Field(
+        default="openai/gpt-oss-20b",
+        alias="GROQ_GUARDRAIL_MODEL",
+    )
+    groq_timeout_seconds: float = Field(default=60.0, alias="GROQ_TIMEOUT_SECONDS")
+
+    @property
+    def groq_keys_list(self) -> tuple[str, ...]:
+        """Combina GROQ_API_KEY e GROQ_API_KEYS em ordem, sem duplicatas."""
+        from sentinela.infrastructure.llm.groq_adapter import normalizar_chaves_groq
+
+        return normalizar_chaves_groq([self.groq_api_key, self.groq_api_keys])
+
+    @property
+    def groq_fallback_models_list(self) -> tuple[str, ...]:
+        """Lista de modelos Groq de fallback em ordem."""
+        from sentinela.infrastructure.llm.groq_adapter import normalizar_chaves_groq
+
+        return normalizar_chaves_groq(self.groq_fallback_models)
 
     # --- Motor clínico da API real (uma das 3 arquiteturas da P3, ou o simulado) ---
     motor: Literal["workflow_fixo", "multiagente", "agente_unico", "simulado"] = Field(
