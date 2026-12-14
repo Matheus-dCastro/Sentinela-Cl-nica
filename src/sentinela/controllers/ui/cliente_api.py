@@ -58,6 +58,13 @@ class ClienteApi:
     def saude(self) -> dict[str, Any]:
         return self._pedir("GET", "/health")  # type: ignore[no-any-return]
 
+    def motor(self) -> dict[str, Any]:
+        """Arquitetura em uso (`atual`) e as disponíveis (`opcoes`)."""
+        return self._pedir("GET", "/motor")  # type: ignore[no-any-return]
+
+    def trocar_motor(self, nome: str) -> dict[str, Any]:
+        return self._pedir("PUT", "/motor", json={"motor": nome})  # type: ignore[no-any-return]
+
     # ---------------------------------------------------------------- pacientes
     def buscar_pacientes(self, termo: str) -> list[dict[str, Any]]:
         return self._pedir("GET", "/pacientes", params={"busca": termo})  # type: ignore[no-any-return]

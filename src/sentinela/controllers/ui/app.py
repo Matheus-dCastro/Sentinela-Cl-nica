@@ -14,7 +14,7 @@ import os
 import streamlit as st
 
 from sentinela.controllers.ui.cliente_api import ClienteApi, ErroApi
-from sentinela.controllers.ui.componentes import nome_do_paciente, rotulo_cor
+from sentinela.controllers.ui.componentes import mostrar_erro, nome_do_paciente, rotulo_cor
 from sentinela.controllers.ui.paginas import administracao, farmacia, prescricao, triagem
 
 ABAS = (
@@ -31,6 +31,46 @@ def _cliente_padrao() -> ClienteApi:
         os.environ.get("SENTINELA_API_URL", "http://localhost:8000"),
         timeout=float(os.environ.get("SENTINELA_API_TIMEOUT", "120")),
     )
+
+
+ROTULO_MOTOR = {
+    "workflow_fixo": "Workflow fixo",
+    "agente_unico": "Agente único",
+    "multiagente": "Multiagente",
+    "simulado": "Simulado (regras simples)",
+    "padrao": "Padrão",
+}
+
+
+def _escolha_do_motor(cliente: ClienteApi) -> None:
+    """Caixa para trocar a arquitetura da IA com a API no ar (vale para todos os usuários)."""
+    try:
+        motor = cliente.motor()
+    except ErroApi:
+        return
+    atual, opcoes = motor["atual"], motor["opcoes"]
+    st.divider()
+    st.markdown("### Arquitetura da IA")
+    if len(opcoes) < 2:
+        st.caption(f"Em uso: **{ROTULO_MOTOR.get(atual, atual)}**")
+        return
+    # Sem `key`: o índice vem da API, então uma troca feita por outra pessoa aparece aqui
+    # em vez de ser desfeita por esta sessão.
+    escolhida = st.selectbox(
+        "Arquitetura",
+        opcoes,
+        index=opcoes.index(atual),
+        format_func=lambda nome: ROTULO_MOTOR.get(nome, nome),
+        help="Vale para as próximas análises e para todos que usam a API.",
+    )
+    if escolhida == atual:
+        return
+    try:
+        cliente.trocar_motor(escolhida)
+    except ErroApi as erro:
+        mostrar_erro(erro)
+    else:
+        st.rerun()
 
 
 def _barra_lateral(cliente: ClienteApi, modo: str) -> None:
@@ -53,6 +93,7 @@ def _barra_lateral(cliente: ClienteApi, modo: str) -> None:
                 unsafe_allow_html=True,
             )
         _etapas_seguintes(cliente)
+        _escolha_do_motor(cliente)
         st.divider()
         st.caption(f"API em modo **{modo}**")
 
