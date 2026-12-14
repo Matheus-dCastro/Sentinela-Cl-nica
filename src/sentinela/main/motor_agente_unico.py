@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from langchain_core.language_models import BaseChatModel
 from langgraph.graph.state import CompiledStateGraph
 
@@ -36,8 +38,20 @@ class MotorAgenteUnico(MotorLangGraph):
         return build_agente_unico_prescricao(self._modelo, mcp, self._rag, **self._opcoes)
 
 
-def criar_modelo_gemini(api_key: str, modelo: str) -> BaseChatModel:
-    """Modelo de chat com chamada de ferramentas nativa, o mesmo do `.env` das outras."""
-    from langchain_google_genai import ChatGoogleGenerativeAI
+def criar_modelo_groq(
+    api_keys: str | Sequence[str],
+    modelo: str,
+    *,
+    fallback_models: str | Sequence[str] = ("openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
+    timeout_seconds: float = 60.0,
+) -> BaseChatModel:
+    """Modelo de chat Groq com chamada de ferramentas nativa e fallback de chaves/modelos."""
+    from sentinela.infrastructure.llm.groq_adapter import GroqChatModel, normalizar_chaves_groq
 
-    return ChatGoogleGenerativeAI(model=modelo, google_api_key=api_key, temperature=0)
+    return GroqChatModel(
+        model=modelo,
+        fallback_models=normalizar_chaves_groq(fallback_models),
+        api_keys=normalizar_chaves_groq(api_keys),
+        temperature=0.0,
+        timeout_seconds=timeout_seconds,
+    )

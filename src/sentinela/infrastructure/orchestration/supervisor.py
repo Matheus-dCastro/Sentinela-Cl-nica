@@ -22,7 +22,7 @@ from sentinela.domain.entities import (
     ParecerSeguranca,
     ResultadoTriagemFila,
 )
-from sentinela.infrastructure.llm.gemini_adapter import StructuredLlmPort
+from sentinela.infrastructure.llm.groq_adapter import StructuredLlmPort
 from sentinela.infrastructure.llm.xml_isolation import (
     XML_SECURITY_SYSTEM_GUARDRAIL,
     isolar_ficha_tecnica_xml,

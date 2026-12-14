@@ -1,10 +1,13 @@
-"""Adaptador LLM (Gemini) e os 3 Especialistas de P2 (Triagem & Fila, Medicamentos, Segurança)."""
+"""Adaptador LLM (Groq) e os 3 Especialistas de P2 (Triagem & Fila, Medicamentos, Segurança)."""
 
 from __future__ import annotations
 
-from sentinela.infrastructure.llm.gemini_adapter import (
+from sentinela.infrastructure.llm.groq_adapter import (
     ALLOWED_IMAGE_MIME_TYPES,
-    GeminiClinicalAdapter,
+    DEFAULT_GROQ_GUARDRAIL_MODEL,
+    DEFAULT_GROQ_MODEL,
+    GroqChatModel,
+    GroqClinicalAdapter,
     StructuredLlmPort,
 )
 from sentinela.infrastructure.llm.schemas_llm import (
@@ -36,9 +39,12 @@ __all__ = [
     "ALLOWED_IMAGE_MIME_TYPES",
     "AlertaSegurancaSchema",
     "AnaliseMedicamentosSchema",
+    "DEFAULT_GROQ_GUARDRAIL_MODEL",
+    "DEFAULT_GROQ_MODEL",
     "DecisaoTriagemFilaSchema",
     "ExtracaoTriagemSchema",
-    "GeminiClinicalAdapter",
+    "GroqChatModel",
+    "GroqClinicalAdapter",
     "MedicamentosSpecialist",
     "ParecerSegurancaSchema",
     "SegurancaParecerSpecialist",

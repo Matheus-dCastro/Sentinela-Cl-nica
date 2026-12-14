@@ -38,7 +38,7 @@ from sentinela.domain.value_objects import (
     CorManchester,
     TemaBulario,
 )
-from sentinela.infrastructure.llm.gemini_adapter import StructuredLlmPort
+from sentinela.infrastructure.llm.groq_adapter import StructuredLlmPort
 from sentinela.infrastructure.llm.schemas_llm import (
     AnaliseMedicamentosSchema,
     DecisaoTriagemFilaSchema,

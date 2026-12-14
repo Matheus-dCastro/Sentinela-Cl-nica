@@ -1,6 +1,6 @@
 """Arquiteturas da API real: montagem pela variável MOTOR e troca com a API no ar.
 
-Sem rede: nada aqui chama o Gemini.
+Sem rede: nada aqui chama o Groq.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from sentinela.main.motor_workflow_fixo import MotorWorkflowFixo
 
 @pytest.fixture(autouse=True)
 def _sem_variaveis_da_maquina(monkeypatch: pytest.MonkeyPatch) -> None:
-    for nome in ("MOTOR", "GOOGLE_API_KEY", "COLAB_WORKER_URL"):
+    for nome in ("MOTOR", "GROQ_API_KEY", "GROQ_API_KEYS", "COLAB_WORKER_URL"):
         monkeypatch.delenv(nome, raising=False)
 
 
@@ -56,7 +56,7 @@ def test_motor_padrao_e_o_multiagente() -> None:
 
 
 def test_sobem_as_tres_arquiteturas_comecando_pela_variavel() -> None:
-    seletor = criar_motores(_settings(MOTOR="agente_unico", GOOGLE_API_KEY="chave"), rag=_rag())
+    seletor = criar_motores(_settings(MOTOR="agente_unico", GROQ_API_KEY="chave"), rag=_rag())
 
     assert seletor.atual == "agente_unico"
     assert seletor.opcoes == ["workflow_fixo", "multiagente", "agente_unico"]
@@ -76,7 +76,7 @@ def test_simulado_nao_precisa_de_chave_nem_colab() -> None:
 
 
 def test_sem_rag_informado_todas_usam_o_mesmo_pgvector() -> None:
-    settings = _settings(GOOGLE_API_KEY="chave", COLAB_WORKER_URL="https://worker.exemplo")
+    settings = _settings(GROQ_API_KEY="chave", COLAB_WORKER_URL="https://worker.exemplo")
 
     rags = {id(m._rag) for m in criar_motores(settings)._motores.values()}
 
@@ -86,14 +86,14 @@ def test_sem_rag_informado_todas_usam_o_mesmo_pgvector() -> None:
     )
 
 
-def test_sem_chave_do_gemini_falha_na_subida() -> None:
-    with pytest.raises(ConfiguracaoIncompleta, match="GOOGLE_API_KEY"):
+def test_sem_chave_do_groq_falha_na_subida() -> None:
+    with pytest.raises(ConfiguracaoIncompleta, match="GROQ_API_KEY"):
         criar_motores(_settings(MOTOR="workflow_fixo"), rag=_rag())
 
 
 def test_sem_colab_e_sem_rag_falha_na_subida_citando_o_simulado() -> None:
     with pytest.raises(ConfiguracaoIncompleta, match="COLAB_WORKER_URL.*MOTOR=simulado"):
-        criar_motores(_settings(GOOGLE_API_KEY="chave"))
+        criar_motores(_settings(GROQ_API_KEY="chave"))
 
 
 def test_motor_invalido_e_recusado_pela_configuracao() -> None:

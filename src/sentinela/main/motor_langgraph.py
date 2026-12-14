@@ -21,7 +21,7 @@ from sentinela.controllers.http.schemas import (
     ItemFilaOut,
     PropostaFilaOut,
 )
-from sentinela.infrastructure.llm.gemini_adapter import StructuredLlmPort
+from sentinela.infrastructure.llm.groq_adapter import StructuredLlmPort
 from sentinela.infrastructure.llm.specialists import (
     MedicamentosSpecialist,
     SegurancaParecerSpecialist,
@@ -88,4 +88,6 @@ class MotorComEspecialistas(MotorLangGraph):
         return MedicamentosSpecialist(self._rag, mcp, self._llm)
 
     def _seguranca(self, mcp: ClinicalMcpReadPort) -> SegurancaParecerSpecialist:
-        return SegurancaParecerSpecialist(self._rag, mcp, self._llm)
+        return SegurancaParecerSpecialist(
+            self._rag, mcp, self._llm, top_k=min(self._top_k, 3)
+        )

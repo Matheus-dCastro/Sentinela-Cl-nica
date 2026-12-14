@@ -4,7 +4,7 @@ Dois modos:
 - simulado: repositório em memória + motor de regras mínimas. Não precisa de banco nem
   de chave de LLM, por isso roda sem o guardrail.
 - real: Postgres da P1 (mesma configuração do servidor MCP) + guardrail de entrada da P1
-  + as 3 arquiteturas da P3 (com o RAG da P2 e o Gemini), começando pela da variável
+  + as 3 arquiteturas da P3 (com o RAG da P2 e o Groq), começando pela da variável
   MOTOR e trocáveis com a API no ar (`PUT /motor`). Com MOTOR=simulado, só o simulado.
 
 Nos dois modos, o motor recebe os dados sem nome e CPF (ver `ServicoClinico`).
@@ -60,7 +60,7 @@ def criar_motores(
     if settings.motor == "simulado":
         return MotorSelecionavel({"simulado": MotorSimulado()}, "simulado")
 
-    faltando = [] if settings.google_api_key else ["GOOGLE_API_KEY"]
+    faltando = [] if settings.groq_keys_list else ["GROQ_API_KEY"]
     if rag is None and not settings.colab_worker_url:
         faltando.append("COLAB_WORKER_URL")
     if faltando:
@@ -74,13 +74,23 @@ def criar_motores(
 
         rag = build_p2_components(settings).rag
 
-    from sentinela.infrastructure.llm.gemini_adapter import GeminiClinicalAdapter
-    from sentinela.main.motor_agente_unico import MotorAgenteUnico, criar_modelo_gemini
+    from sentinela.infrastructure.llm.groq_adapter import GroqClinicalAdapter
+    from sentinela.main.motor_agente_unico import MotorAgenteUnico, criar_modelo_groq
     from sentinela.main.motor_multiagente import MotorMultiagente
     from sentinela.main.motor_workflow_fixo import MotorWorkflowFixo
 
-    llm = GeminiClinicalAdapter(settings.google_api_key, settings.gemini_model)
-    modelo = criar_modelo_gemini(settings.google_api_key, settings.gemini_model)
+    llm = GroqClinicalAdapter(
+        settings.groq_keys_list,
+        settings.groq_model,
+        fallback_models=settings.groq_fallback_models_list,
+        timeout_seconds=settings.groq_timeout_seconds,
+    )
+    modelo = criar_modelo_groq(
+        settings.groq_keys_list,
+        settings.groq_model,
+        fallback_models=settings.groq_fallback_models_list,
+        timeout_seconds=settings.groq_timeout_seconds,
+    )
     top_k = settings.rag_top_k
     motores: dict[str, MotorClinico] = {
         "workflow_fixo": MotorWorkflowFixo(rag, llm, top_k=top_k),
