@@ -3,7 +3,7 @@
 Alinhados à PROPOSTA.md atual, com foco reforçado em triagem e restrição explícita
 de NÃO clinicar (sem diagnóstico médico, sem prescrição e sem conduta clínica):
 1. TriagemFilaSpecialist: Triagem Manchester + proposta determinística de fila (HITL).
-2. MedicamentosSpecialist: Estoque, cobertura por faixa etária, substituto e reserva (HITL).
+2. MedicamentosSpecialist: Estoque, previsão de duração, substituto e reserva (HITL).
 3. SegurancaParecerSpecialist: Histórico + Bulário/Diretrizes -> alertas e parecer de segurança
    (não altera classificação de risco nem fila).
 
@@ -12,7 +12,8 @@ Dependem apenas de Portas. Jamais executam escritas autônomas via MCP.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import date
 
 from sentinela.application.ports import (
     ClinicalMcpReadPort,
@@ -43,6 +44,7 @@ from sentinela.infrastructure.llm.schemas_llm import (
     DecisaoTriagemFilaSchema,
     ExtracaoTriagemSchema,
     ParecerSegurancaSchema,
+    PrevisaoEstoqueSchema,
 )
 from sentinela.infrastructure.llm.xml_isolation import (
     XML_SECURITY_SYSTEM_GUARDRAIL,
@@ -276,6 +278,56 @@ class MedicamentosSpecialist(MedicamentosSpecialistPort):
         self._llm = llm_port
         self._top_k = top_k
 
+    @staticmethod
+    def prever_duracao_estoque(
+        llm: StructuredLlmPort,
+        estoque: Sequence[ItemEstoqueMedicamento],
+        consumo_diario: Mapping[int, Mapping[date, int]],
+        hoje: date,
+    ) -> dict[int, int]:
+        """Estima, por medicamento, em quantos dias o estoque disponível acaba.
+
+        Uma só chamada ao modelo para todos. Não depende do RAG nem do MCP, por isso é
+        estático. Quem não tem unidade disponível recebe 0 sem consultar o modelo.
+        """
+        previsoes = {i.medicamento_id: 0 for i in estoque if i.disponivel <= 0}
+        pendentes = [i for i in estoque if i.disponivel > 0]
+        if not pendentes:
+            return previsoes
+
+        linhas = [f'<estoque_para_previsao hoje="{hoje.isoformat()}">']
+        for item in pendentes:
+            dias = consumo_diario.get(item.medicamento_id, {})
+            historico = "; ".join(f"{d.isoformat()}: {q}" for d, q in sorted(dias.items()))
+            linhas.append(
+                f'  <medicamento id="{item.medicamento_id}" '
+                f'principio_ativo="{sanitizar_texto_para_xml(item.principio_ativo)}" '
+                f'apresentacao="{sanitizar_texto_para_xml(item.apresentacao)}" '
+                f'disponivel="{item.disponivel}" minimo="{item.estoque_minimo}">'
+                f"<consumo_por_dia>{historico or 'sem_historico'}</consumo_por_dia>"
+                "</medicamento>"
+            )
+        linhas.append("</estoque_para_previsao>")
+
+        sistema = (
+            "Você é o Especialista de MEDICAMENTOS E FARMÁCIA da unidade.\n"
+            "Estime em quantos dias, a partir de hoje, o estoque DISPONÍVEL de cada medicamento "
+            "vai acabar.\n"
+            "Analise o histórico de uso por dia: ritmo recente, tendência e picos. Data sem "
+            "registro dentro do período significa que não houve uso.\n"
+            "Sem histórico, estime assim mesmo, pela quantidade disponível, pelo medicamento e "
+            "pela apresentação, considerando o uso típico em uma UBS ou UPA.\n"
+            "Responda um número inteiro de dias para TODOS os ids recebidos. Não sugira conduta "
+            "clínica.\n\n" + XML_SECURITY_SYSTEM_GUARDRAIL
+        )
+        saida = llm.generate_structured(sistema, "\n".join(linhas), PrevisaoEstoqueSchema)
+
+        ids = {i.medicamento_id for i in pendentes}
+        for previsao in saida.previsoes:
+            if previsao.medicamento_id in ids and previsao.dias_restantes >= 0:
+                previsoes[previsao.medicamento_id] = previsao.dias_restantes
+        return previsoes
+
     def analisar_medicamento(
         self,
         medicamento_prescrito: str,
@@ -288,7 +340,7 @@ class MedicamentosSpecialist(MedicamentosSpecialistPort):
         quantidade: int = 1,
         dias_demanda: int = 30,
     ) -> AnaliseMedicamentos:
-        """Verifica estoque, cobertura por faixa etária, substitutos e propõe reserva (HITL)."""
+        """Verifica estoque, consumo, substitutos e propõe reserva (HITL)."""
         med_limpo = (medicamento_prescrito or "").strip()
         if not med_limpo:
             raise ValidacaoClinicaError("Informe o medicamento prescrito para análise de estoque.")
@@ -355,8 +407,9 @@ class MedicamentosSpecialist(MedicamentosSpecialistPort):
 
         sistema = (
             "Você é o Especialista de MEDICAMENTOS E FARMÁCIA da unidade.\n"
-            "Seu papel é verificar a disponibilidade no estoque, resumir a projeção de cobertura "
-            "por faixa etária, sugerir alternativas/substitutos farmacológicos DISPONÍVEIS em "
+            "Seu papel é verificar a disponibilidade no estoque, informar a previsão de duração "
+            "(previsao_dias) e o consumo por faixa etária, "
+            "sugerir alternativas/substitutos farmacológicos DISPONÍVEIS em "
             "estoque quando houver falta ou incompatibilidade com alergias registradas e propor "
             "uma reserva sujeita a aprovação humana (HITL).\n"
             "REGRAS ESTRITAS:\n"
@@ -379,7 +432,8 @@ class MedicamentosSpecialist(MedicamentosSpecialistPort):
                 ),
                 formatar_contexto_normativo_xml(trechos),
                 f"Quantidade solicitada: {quantidade}. Analise o estoque do medicamento "
-                f"'{sanitizar_texto_para_xml(med_limpo)}', resuma a cobertura por faixa etária e "
+                f"'{sanitizar_texto_para_xml(med_limpo)}', resuma a previsão de duração e o "
+                "consumo e "
                 "proponha substituto/reserva apenas se seguro e disponível em estoque.",
             ]
         )

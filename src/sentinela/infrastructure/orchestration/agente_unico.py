@@ -124,7 +124,7 @@ class RespostaPrescricaoAgente(_RespostaBase):
     """Resposta final da fase de prescrição."""
 
     cobertura_por_faixa_resumo: str = Field(
-        description="Resumo de disponibilidade, média diária e cobertura por faixa etária."
+        description="Resumo de disponibilidade, previsão de duração e consumo por faixa etária."
     )
     substitutos_sugeridos: list[str] = Field(
         default_factory=list,
@@ -465,8 +465,9 @@ def _contexto_prescricao(state: dict[str, Any]) -> str:
 
 def _preparar_prescricao(state: dict[str, Any]) -> dict[str, Any]:
     tarefa = (
-        "Tarefa: o médico prescreveu o medicamento acima. Verifique o estoque e a cobertura "
-        "por faixa etária, sugira substitutos disponíveis se houver falta ou risco, proponha "
+        "Tarefa: o médico prescreveu o medicamento acima. Verifique o estoque, a previsão de "
+        "duração e o consumo por faixa etária, sugira substitutos "
+        "disponíveis se houver falta ou risco, proponha "
         "a reserva (id do estoque) e faça a checagem de segurança do prescrito e dos "
         "substitutos contra o histórico do paciente e o bulário."
     )

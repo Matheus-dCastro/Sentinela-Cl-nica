@@ -16,6 +16,8 @@ Executar (a partir da raiz, com o ambiente ativo):
 
 from __future__ import annotations
 
+from functools import partial
+
 from fastapi import FastAPI
 
 from sentinela.application.ports import NormativeRagPort
@@ -25,7 +27,12 @@ from sentinela.main.config import SentinelaSettings, load_settings
 from sentinela.main.motor_clinico import MotorClinico
 from sentinela.main.motor_selecionavel import MotorSelecionavel
 from sentinela.main.motor_simulado import MotorSimulado
-from sentinela.main.servico_clinico import Repositorio, ServicoClinico, VerificadorEntrada
+from sentinela.main.servico_clinico import (
+    PrevisorEstoque,
+    Repositorio,
+    ServicoClinico,
+    VerificadorEntrada,
+)
 
 
 class ConfiguracaoIncompleta(RuntimeError):
@@ -36,9 +43,10 @@ def criar_servico(
     repositorio: Repositorio,
     motor: MotorClinico | None = None,
     verificador: VerificadorEntrada | None = None,
+    previsor: PrevisorEstoque | None = None,
 ) -> ServicoClinico:
     motor = motor or MotorSelecionavel({"simulado": MotorSimulado()}, "simulado")
-    return ServicoClinico(repositorio, motor, verificador)
+    return ServicoClinico(repositorio, motor, verificador, previsor)
 
 
 def criar_motores(
@@ -82,6 +90,18 @@ def criar_motores(
     return MotorSelecionavel(motores, settings.motor)
 
 
+def criar_previsor(settings: SentinelaSettings) -> PrevisorEstoque | None:
+    """Previsão de estoque pelo agente de medicamentos. Só precisa da chave do Gemini."""
+    if not settings.google_api_key:
+        return None
+
+    from sentinela.infrastructure.llm import MedicamentosSpecialist
+    from sentinela.infrastructure.llm.gemini_adapter import GeminiClinicalAdapter
+
+    llm = GeminiClinicalAdapter(settings.google_api_key, settings.gemini_model)
+    return partial(MedicamentosSpecialist.prever_duracao_estoque, llm)
+
+
 def criar_app_simulado() -> FastAPI:
     """API com dados em memória, incluindo uma fila de demonstração."""
     repositorio = RepositorioEmMemoria(com_fila_demo=True)
@@ -96,5 +116,7 @@ def criar_app_real() -> FastAPI:
     settings = load_settings()
     motores = criar_motores(settings)
     repositorio = RepositorioClinico(settings.psycopg_dsn)
-    servico = criar_servico(repositorio, motores, verificador=verificar_injecao)
+    servico = criar_servico(
+        repositorio, motores, verificador=verificar_injecao, previsor=criar_previsor(settings)
+    )
     return criar_app(servico, modo="real")

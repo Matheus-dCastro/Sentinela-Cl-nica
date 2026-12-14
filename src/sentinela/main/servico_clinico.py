@@ -10,7 +10,9 @@ Regras de ouro do projeto, que este serviço faz valer:
 
 from __future__ import annotations
 
+import logging
 import threading
+import time
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -47,15 +49,20 @@ from sentinela.controllers.http.servico import (
     EstadoInvalido,
     NaoEncontrado,
 )
-from sentinela.domain.entities import HistoricoPaciente
+from sentinela.domain.entities import HistoricoPaciente, ItemEstoqueMedicamento
 from sentinela.domain.exceptions import (
     FerramentaMcpError,
     ValidacaoClinicaError,
     ViolacaoHitlError,
 )
+from sentinela.main.conversoes_motor import item_estoque_para_dominio
 from sentinela.main.motor_clinico import MotorClinico
 from sentinela.main.motor_mascarado import MotorMascarado
 from sentinela.main.motor_selecionavel import MotorSelecionavel
+
+_log = logging.getLogger(__name__)
+# Depois de uma falha do modelo, espera antes de tentar de novo (a tela repete o pedido).
+_ESPERA_APOS_FALHA_S = 60.0
 
 
 class Repositorio(Protocol):
@@ -78,6 +85,8 @@ class Repositorio(Protocol):
     def consultar_estoque(
         self, principio_ativo: str | None = None, dias: int = 30
     ) -> list[dict[str, Any]]: ...
+
+    def consultar_consumo_diario(self, dias: int = 30) -> dict[int, dict[date, int]]: ...
 
     def registrar_no_historico(
         self,
@@ -129,6 +138,17 @@ def _sem_verificacao(*textos: str | None, nomes: Sequence[str] = ()) -> None:
     """Para o modo simulado e os testes, que rodam sem chave de LLM."""
 
 
+class PrevisorEstoque(Protocol):
+    """Agente de medicamentos estimando em quantos dias cada estoque acaba."""
+
+    def __call__(
+        self,
+        estoque: Sequence[ItemEstoqueMedicamento],
+        consumo_diario: dict[int, dict[date, int]],
+        hoje: date,
+    ) -> dict[int, int]: ...
+
+
 @dataclass
 class _Triagem:
     ficha: FichaIn
@@ -164,8 +184,13 @@ class ServicoClinico:
         repositorio: Repositorio,
         motor: MotorClinico,
         verificador: VerificadorEntrada | None = None,
+        previsor: PrevisorEstoque | None = None,
     ) -> None:
         self._repo = repositorio
+        self._previsor = previsor
+        # (dados usados, previsões, validade): só chama o modelo quando os dados mudam.
+        self._previsao: tuple[object, dict[int, int], float] | None = None
+        self._lock_previsao = threading.Lock()
         # Um motor avulso vira um seletor de uma opção só, para a API sempre saber qual roda.
         self._seletor = (
             motor
@@ -293,7 +318,7 @@ class ServicoClinico:
         self._exigir_na_fila(atendimento_id, dados.paciente_token)
         self._verificar(dados.paciente_token, dados.medicamento)
         historico = self.historico_paciente(dados.paciente_token)
-        estoque = self.listar_estoque()
+        estoque = self.prever_estoque()
         analise = self._motor.analisar_prescricao(
             atendimento_id, dados.medicamento, historico, estoque
         )
@@ -311,7 +336,7 @@ class ServicoClinico:
             prescricao.atendimento_id,
             prescricao.medicamento,
             self.historico_paciente(prescricao.paciente_token),
-            self.listar_estoque(),
+            self.prever_estoque(),
         )
 
     def registrar_prescricao(self, atendimento_id: int, prescricao: PrescricaoIn) -> PrescricaoOut:
@@ -383,6 +408,52 @@ class ServicoClinico:
             EstoqueItemOut(**linha, reservado=linha["quantidade_estoque"] - linha["disponivel"])
             for linha in linhas
         ]
+
+    def prever_estoque(self) -> list[EstoqueItemOut]:
+        """O estoque com a previsão de quantos dias cada medicamento ainda dura.
+
+        Sem unidade disponível a previsão é sempre 0. Sem agente (sem chave) ou com o modelo
+        fora do ar, os demais ficam sem previsão e o estoque continua sendo mostrado.
+        """
+        estoque = self.listar_estoque()
+        previsoes = self._prever(estoque)
+        return [
+            item.model_copy(
+                update={
+                    "previsao_dias": 0
+                    if item.disponivel <= 0
+                    else previsoes.get(item.medicamento_id)
+                }
+            )
+            for item in estoque
+        ]
+
+    def _prever(self, estoque: list[EstoqueItemOut]) -> dict[int, int]:
+        if self._previsor is None:
+            return {}
+        with _traduzindo_erros():
+            consumo = self._repo.consultar_consumo_diario()
+        hoje = date.today()
+        dados = (
+            hoje,
+            tuple((i.medicamento_id, i.disponivel, i.estoque_minimo) for i in estoque),
+            tuple(sorted((m, tuple(sorted(d.items()))) for m, d in consumo.items())),
+        )
+        with self._lock_previsao:
+            if self._previsao is not None:
+                anteriores, previsoes, validade = self._previsao
+                if anteriores == dados and time.monotonic() < validade:
+                    return previsoes
+            try:
+                previsoes = self._previsor(
+                    [item_estoque_para_dominio(i) for i in estoque], consumo, hoje
+                )
+                validade = float("inf")
+            except Exception:
+                _log.warning("Previsão de estoque indisponível.", exc_info=True)
+                previsoes, validade = {}, time.monotonic() + _ESPERA_APOS_FALHA_S
+            self._previsao = (dados, previsoes, validade)
+            return previsoes
 
     # ------------------------------------------------------- arquitetura agêntica
     def motor_atual(self) -> MotorOut:

@@ -237,11 +237,7 @@ def isolar_estoque_farmacia_xml(
         f'  <itens_estoque total="{len(estoque)}">',
     ]
     for item in estoque:
-        cobertura = (
-            f"{item.dias_de_cobertura:.1f}"
-            if item.dias_de_cobertura is not None
-            else "sem_consumo_recente"
-        )
+        previsao = item.previsao_dias if item.previsao_dias is not None else "indisponivel"
         faixas = ", ".join(
             f"{k}={v}" for k, v in sorted(item.consumo_por_faixa.items())
         ) or "sem_registros"
@@ -253,8 +249,7 @@ def isolar_estoque_farmacia_xml(
             f'disponivel="{item.disponivel}" '
             f'minimo="{item.estoque_minimo}" '
             f'abaixo_minimo="{"sim" if item.abaixo_do_minimo else "nao"}" '
-            f'media_diaria="{item.media_diaria:.2f}" '
-            f'dias_cobertura="{cobertura}" '
+            f'previsao_dias="{previsao}" '
             f'consumo_por_faixa="{sanitizar_texto_para_xml(faixas)}" />'
         )
     linhas.append("  </itens_estoque>")

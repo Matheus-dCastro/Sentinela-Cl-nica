@@ -106,8 +106,8 @@ def _mostrar_analise(dados: dict[str, Any]) -> None:
         c1, c2, c3 = st.columns(3)
         c1.metric("Disponível", estoque["disponivel"])
         c2.metric("Reservado", estoque["reservado"])
-        cobertura = estoque["dias_de_cobertura"]
-        c3.metric("Cobertura", "—" if cobertura is None else f"{cobertura} dias")
+        dias = estoque["previsao_dias"]
+        c3.metric("Previsão de duração", "—" if dias is None else f"{dias} dias")
         if estoque["abaixo_do_minimo"]:
             st.warning("Estoque abaixo do mínimo.")
     if dados["substitutos_sugeridos"]:

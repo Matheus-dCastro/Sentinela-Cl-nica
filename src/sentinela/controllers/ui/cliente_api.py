@@ -126,3 +126,6 @@ class ClienteApi:
     def estoque(self, principio_ativo: str | None = None) -> list[dict[str, Any]]:
         params = {"principio_ativo": principio_ativo} if principio_ativo else None
         return self._pedir("GET", "/estoque", params=params)  # type: ignore[no-any-return]
+
+    def previsao_estoque(self) -> list[dict[str, Any]]:
+        return self._pedir("GET", "/estoque/previsao")  # type: ignore[no-any-return]

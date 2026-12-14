@@ -108,7 +108,8 @@ def test_painel_de_estoque_destaca_itens_abaixo_do_minimo(tela: AppTest) -> None
     tabela = tela.dataframe[0].value
     linha = tabela[tabela["Medicamento"] == "ceftriaxona"].iloc[0]
     assert linha["Situação"] == "⚠️ abaixo do mínimo"
-    assert {"Cobertura (dias)", "Consumo 30d · adultos", "Disponível"} <= set(tabela.columns)
+    colunas = {"Previsão (dias)", "Acaba em", "Consumo 30d · adultos", "Disponível"}
+    assert colunas <= set(tabela.columns)
     assert len(tabela) == 13
 
 
