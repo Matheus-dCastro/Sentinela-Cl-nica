@@ -271,6 +271,40 @@ class RepositorioClinico:
             conn.execute("SELECT cancelar_reserva(%s)", (reserva_id,))
             return "cancelada"
 
+    def listar_prescricoes_sem_reserva(self) -> list[dict[str, Any]]:
+        """Prescrições que a farmácia ainda não tratou, da mais antiga à mais recente."""
+        with self._leitura() as conn:
+            return conn.execute(
+                "SELECT pr.id AS prescricao_id, pr.atendimento_id, p.token AS paciente_token, "
+                "pr.descricao AS medicamento, pr.posologia, pr.prescrito_por, "
+                "pr.medicamento_id, pr.criado_em "
+                "FROM prescricoes pr "
+                "JOIN atendimentos a ON a.id = pr.atendimento_id "
+                "JOIN pacientes p ON p.id = a.paciente_id "
+                "WHERE NOT EXISTS ("
+                "SELECT 1 FROM reservas_medicamentos r WHERE r.prescricao_id = pr.id) "
+                "ORDER BY pr.criado_em, pr.id"
+            ).fetchall()
+
+    def listar_reservas(self, status: str = "reservada") -> list[dict[str, Any]]:
+        """Reservas em um status (padrão: aguardando administração), da mais antiga à mais nova."""
+        if status not in ("reservada", "administrada", "cancelada"):
+            raise FerramentaMcpError(f"Status de reserva inválido: {status}")
+        with self._leitura() as conn:
+            return conn.execute(
+                "SELECT r.id AS reserva_id, r.prescricao_id, p.token AS paciente_token, "
+                "r.medicamento_id, m.principio_ativo AS medicamento, m.apresentacao, "
+                "r.quantidade, r.status, r.aprovado_por, "
+                "pr.descricao AS medicamento_prescrito, pr.posologia, r.criado_em "
+                "FROM reservas_medicamentos r "
+                "JOIN medicamentos m ON m.id = r.medicamento_id "
+                "JOIN prescricoes pr ON pr.id = r.prescricao_id "
+                "JOIN atendimentos a ON a.id = pr.atendimento_id "
+                "JOIN pacientes p ON p.id = a.paciente_id "
+                "WHERE r.status = %s ORDER BY r.criado_em, r.id",
+                (status,),
+            ).fetchall()
+
     def nome_do_paciente(self, paciente_token: str) -> str:
         """Usado só para mascarar o nome. Nunca é devolvido à IA."""
         with self._leitura() as conn:

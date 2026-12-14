@@ -7,7 +7,7 @@ fila, estoque e reserva seguem as respostas do servidor MCP da P1 (`infrastructu
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -212,6 +212,34 @@ class PrescricaoOut(_Modelo):
     atendimento_id: int
     medicamento: str
     medicamento_id: int | None = None
+
+
+class PrescricaoPendenteOut(_Modelo):
+    """Prescrição que a farmácia ainda não tratou."""
+
+    prescricao_id: int
+    atendimento_id: int
+    paciente_token: str
+    medicamento: str
+    posologia: str = ""
+    prescrito_por: str
+    medicamento_id: int | None = None
+    criado_em: datetime
+
+
+class ReservaDetalheOut(_Modelo):
+    reserva_id: int
+    prescricao_id: int
+    paciente_token: str
+    medicamento_id: int
+    medicamento: str
+    apresentacao: str
+    quantidade: int
+    status: StatusReserva
+    aprovado_por: str
+    medicamento_prescrito: str
+    posologia: str = ""
+    criado_em: datetime
 
 
 class AprovarReservaIn(_Modelo):

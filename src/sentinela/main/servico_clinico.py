@@ -33,7 +33,9 @@ from sentinela.controllers.http.schemas import (
     PacienteResumoOut,
     PrescricaoIn,
     PrescricaoOut,
+    PrescricaoPendenteOut,
     PropostaFilaOut,
+    ReservaDetalheOut,
     ReservaOut,
     StatusTriagem,
     TriagemOut,
@@ -106,6 +108,10 @@ class Repositorio(Protocol):
     def reservar_medicamento(
         self, prescricao_id: int, medicamento_id: int, quantidade: int, aprovado_por: str
     ) -> int: ...
+
+    def listar_prescricoes_sem_reserva(self) -> list[dict[str, Any]]: ...
+
+    def listar_reservas(self, status: str = "reservada") -> list[dict[str, Any]]: ...
 
     def confirmar_administracao(self, reserva_id: int, enfermeiro: str, tomou: bool) -> str: ...
 
@@ -293,6 +299,21 @@ class ServicoClinico:
         )
         return analise
 
+    def analisar_reserva(self, prescricao_id: int) -> AnalisePrescricaoOut:
+        """Mesma análise do médico, para o farmacêutico: parte de uma prescrição já gravada."""
+        prescricao = next(
+            (p for p in self.prescricoes_sem_reserva() if p.prescricao_id == prescricao_id),
+            None,
+        )
+        if prescricao is None:
+            raise NaoEncontrado(f"Prescrição {prescricao_id} não está aguardando reserva.")
+        return self._motor.analisar_prescricao(
+            prescricao.atendimento_id,
+            prescricao.medicamento,
+            self.historico_paciente(prescricao.paciente_token),
+            self.listar_estoque(),
+        )
+
     def registrar_prescricao(self, atendimento_id: int, prescricao: PrescricaoIn) -> PrescricaoOut:
         self._exigir_na_fila(atendimento_id, prescricao.paciente_token)
         # Não passa pela IA agora, mas vai para o histórico, que a IA lê nos próximos
@@ -336,6 +357,16 @@ class ServicoClinico:
                 prescricao_id, dados.medicamento_id, dados.quantidade, dados.aprovado_por
             )
         return ReservaOut(reserva_id=reserva_id, status="reservada")
+
+    def prescricoes_sem_reserva(self) -> list[PrescricaoPendenteOut]:
+        with _traduzindo_erros():
+            linhas = self._repo.listar_prescricoes_sem_reserva()
+        return [PrescricaoPendenteOut(**linha) for linha in linhas]
+
+    def listar_reservas(self, status: str = "reservada") -> list[ReservaDetalheOut]:
+        with _traduzindo_erros():
+            linhas = self._repo.listar_reservas(status)
+        return [ReservaDetalheOut(**linha) for linha in linhas]
 
     # ----------------------------------------------- fase 3: administração e estoque
     def confirmar_administracao(self, reserva_id: int, dados: AdministracaoIn) -> ReservaOut:
