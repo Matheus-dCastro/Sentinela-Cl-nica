@@ -27,8 +27,6 @@ class ItemEstoque(BaseModel):
     estoque_minimo: int
     abaixo_do_minimo: bool
     consumo_por_faixa: dict[str, int]
-    media_diaria: float
-    dias_de_cobertura: float | None
 
 
 class Prescricao(BaseModel):

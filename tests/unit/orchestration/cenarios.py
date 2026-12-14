@@ -109,8 +109,7 @@ def estoque_out(medicamento_id: int, principio: str, disponivel: int = 10) -> Es
         estoque_minimo=2,
         abaixo_do_minimo=disponivel < 2,
         consumo_por_faixa={"adulto": 3},
-        media_diaria=1.0,
-        dias_de_cobertura=float(disponivel),
+        previsao_dias=disponivel,
     )
 
 

@@ -60,8 +60,8 @@ def criar_ferramentas(
 
     @tool
     def verificar_estoque_e_demanda(principio_ativo: str | None = None) -> str:
-        """Estoque da farmácia: id, disponível, mínimo, consumo por faixa etária e dias de
-        cobertura. Sem princípio ativo, devolve o estoque inteiro."""
+        """Estoque da farmácia: id, disponível, mínimo, consumo por faixa etária e previsão de
+        duração em dias. Sem princípio ativo, devolve o estoque inteiro."""
         linhas = ["<estoque_farmacia_mcp>"]
         for item in mcp.verificar_estoque_e_demanda(principio_ativo=principio_ativo):
             consumo = ", ".join(f"{faixa}: {qtd}" for faixa, qtd in item.consumo_por_faixa.items())
@@ -71,8 +71,7 @@ def criar_ferramentas(
                 f'apresentacao="{sanitizar_texto_para_xml(item.apresentacao)}" '
                 f'disponivel="{item.disponivel}" estoque_minimo="{item.estoque_minimo}" '
                 f'abaixo_do_minimo="{str(item.abaixo_do_minimo).lower()}" '
-                f'media_diaria="{item.media_diaria}" '
-                f'dias_de_cobertura="{item.dias_de_cobertura}" '
+                f'previsao_dias="{item.previsao_dias}" '
                 f'consumo_por_faixa="{sanitizar_texto_para_xml(consumo)}" />'
             )
         linhas.append("</estoque_farmacia_mcp>")

@@ -99,8 +99,7 @@ def item_estoque_para_dominio(item: EstoqueItemOut) -> ItemEstoqueMedicamento:
         estoque_minimo=item.estoque_minimo,
         abaixo_do_minimo=item.abaixo_do_minimo,
         consumo_por_faixa=dict(item.consumo_por_faixa),
-        media_diaria=item.media_diaria,
-        dias_de_cobertura=item.dias_de_cobertura,
+        previsao_dias=item.previsao_dias,
     )
 
 

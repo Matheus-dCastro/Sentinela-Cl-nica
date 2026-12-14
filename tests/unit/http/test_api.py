@@ -588,12 +588,11 @@ def test_status_de_reserva_invalido_retorna_422(client: TestClient) -> None:
 
 
 # ------------------------------------------------------------------------- estoque
-def test_estoque_traz_consumo_e_cobertura(client: TestClient) -> None:
+def test_estoque_traz_consumo_sem_previsao(client: TestClient) -> None:
     item = _estoque(client, "paracetamol")
     assert isinstance(item["medicamento_id"], int)
     assert set(item["consumo_por_faixa"]) == {"crianca", "adulto", "idoso", "nao_informada"}
-    assert item["media_diaria"] > 0
-    assert item["dias_de_cobertura"] > 0
+    assert item["previsao_dias"] is None  # a previsão só vem de /estoque/previsao
 
 
 def test_estoque_marca_itens_abaixo_do_minimo(client: TestClient) -> None:

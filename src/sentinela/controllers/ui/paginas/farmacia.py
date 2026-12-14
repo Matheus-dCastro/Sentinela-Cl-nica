@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
 
 import streamlit as st
@@ -9,7 +10,7 @@ import streamlit as st
 from sentinela.controllers.ui.cliente_api import ClienteApi, ErroApi
 from sentinela.controllers.ui.componentes import mostrar_alertas, mostrar_erro, nome_do_paciente
 
-_COBERTURA_CRITICA_DIAS = 7
+_PREVISAO_CRITICA_DIAS = 7
 
 
 def render(cliente: ClienteApi) -> None:
@@ -22,7 +23,8 @@ def render(cliente: ClienteApi) -> None:
         st.success(mensagem)
 
     try:
-        estoque = cliente.estoque()
+        with st.spinner("Prevendo a duração do estoque..."):
+            estoque = cliente.previsao_estoque()
         pendentes = cliente.prescricoes_sem_reserva()
     except ErroApi as erro:
         mostrar_erro(erro)
@@ -150,20 +152,28 @@ def _aprovar(
 
 
 # ------------------------------------------------------------------------ estoque
+def _acaba_em(dias: int) -> str:
+    return (date.today() + timedelta(days=dias)).strftime("%d/%m")
+
+
 def _painel_estoque(estoque: list[dict[str, Any]]) -> None:
     criticos = [
         e
         for e in estoque
         if e["abaixo_do_minimo"]
-        or (e["dias_de_cobertura"] is not None and e["dias_de_cobertura"] < _COBERTURA_CRITICA_DIAS)
+        or (e["previsao_dias"] is not None and e["previsao_dias"] < _PREVISAO_CRITICA_DIAS)
     ]
     for e in criticos:
-        cobertura = e["dias_de_cobertura"]
-        detalhe = "estoque abaixo do mínimo" if e["abaixo_do_minimo"] else "cobertura curta"
+        dias = e["previsao_dias"]
+        detalhe = "estoque abaixo do mínimo" if e["abaixo_do_minimo"] else "acaba em breve"
         st.warning(
             f"**{e['principio_ativo']}**: {detalhe} "
             f"(disponível {e['disponivel']}, mínimo {e['estoque_minimo']}"
-            + (f", cobertura {cobertura} dias)" if cobertura is not None else ")")
+            + (
+                f", previsão: acaba em {dias} {'dia' if dias == 1 else 'dias'} ({_acaba_em(dias)}))"
+                if dias is not None
+                else ")"
+            )
         )
     st.dataframe(
         [
@@ -174,8 +184,10 @@ def _painel_estoque(estoque: list[dict[str, Any]]) -> None:
                 "Reservado": e["quantidade_estoque"] - e["disponivel"],
                 "Disponível": e["disponivel"],
                 "Mínimo": e["estoque_minimo"],
-                "Consumo médio/dia": e["media_diaria"],
-                "Cobertura (dias)": e["dias_de_cobertura"],
+                "Previsão (dias)": e["previsao_dias"],
+                "Acaba em": "indisponível"
+                if e["previsao_dias"] is None
+                else _acaba_em(e["previsao_dias"]),
                 "Consumo 30d · crianças": e["consumo_por_faixa"].get("crianca", 0),
                 "Consumo 30d · adultos": e["consumo_por_faixa"].get("adulto", 0),
                 "Consumo 30d · idosos": e["consumo_por_faixa"].get("idoso", 0),

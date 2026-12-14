@@ -69,7 +69,7 @@ def criar_servidor(
         principio_ativo: str | None = None,
         dias: Annotated[int, Field(ge=1, le=365)] = 30,
     ) -> EstoqueResposta:
-        """Estoque da farmácia, consumo por faixa etária e dias de cobertura.
+        """Estoque da farmácia, e consumo por faixa etária.
 
         Sem `principio_ativo`, lista todos os medicamentos.
         """
