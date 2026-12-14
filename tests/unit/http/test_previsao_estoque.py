@@ -1,4 +1,4 @@
-"""Previsão de duração do estoque: travas do agente, cache e falhas, sem chamar o Gemini."""
+"""Previsão de duração do estoque: travas do agente, cache e falhas, sem chamar o modelo."""
 
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ from sentinela.domain.entities import ItemEstoqueMedicamento
 from sentinela.infrastructure.db.repositorio_memoria import RepositorioEmMemoria
 from sentinela.infrastructure.llm import MedicamentosSpecialist
 from sentinela.infrastructure.llm.schemas_llm import PrevisaoEstoqueSchema
-from sentinela.main.api_factory import criar_servico
+from sentinela.main.api_factory import criar_previsor, criar_servico
+from sentinela.main.config import SentinelaSettings
 
 
 def _item(medicamento_id: int, disponivel: int) -> ItemEstoqueMedicamento:
@@ -36,6 +37,11 @@ class _Llm:
         return PrevisaoEstoqueSchema(
             previsoes=[{"medicamento_id": i, "dias_restantes": d} for i, d in self.previsoes]
         )
+
+
+def test_previsor_so_existe_com_chave_do_groq() -> None:
+    assert criar_previsor(SentinelaSettings(_env_file=None, GROQ_API_KEY="")) is None
+    assert criar_previsor(SentinelaSettings(_env_file=None, GROQ_API_KEY="chave-falsa"))
 
 
 def test_zerado_e_sempre_zero_e_nao_vai_ao_modelo() -> None:

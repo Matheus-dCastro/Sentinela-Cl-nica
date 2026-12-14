@@ -101,14 +101,19 @@ def criar_motores(
 
 
 def criar_previsor(settings: SentinelaSettings) -> PrevisorEstoque | None:
-    """Previsão de estoque pelo agente de medicamentos. Só precisa da chave do Gemini."""
-    if not settings.google_api_key:
+    """Previsão de estoque pelo agente de medicamentos. Só precisa da chave do Groq."""
+    if not settings.groq_keys_list:
         return None
 
     from sentinela.infrastructure.llm import MedicamentosSpecialist
-    from sentinela.infrastructure.llm.gemini_adapter import GeminiClinicalAdapter
+    from sentinela.infrastructure.llm.groq_adapter import GroqClinicalAdapter
 
-    llm = GeminiClinicalAdapter(settings.google_api_key, settings.gemini_model)
+    llm = GroqClinicalAdapter(
+        settings.groq_keys_list,
+        settings.groq_model,
+        fallback_models=settings.groq_fallback_models_list,
+        timeout_seconds=settings.groq_timeout_seconds,
+    )
     return partial(MedicamentosSpecialist.prever_duracao_estoque, llm)
 
 
