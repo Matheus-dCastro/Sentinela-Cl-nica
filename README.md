@@ -9,13 +9,11 @@ Sistema multiagente (**LangGraph + MCP + RAG**) para triagem clínica, seguranç
 
 ---
 
-## Arquivos online:
-para o notebook ja com as key do groq (link a baixo) é preciso solicitar o acesso para o documento:
+## Benchmarks:
 
-
-   Notebook: https://colab.research.google.com/drive/1Ti3Qanh_hlwVm5bwpI9Kwfzm9JLJf3aS?usp=sharing 
-   
-   langfuse: https://us.cloud.langfuse.com/project/cmxmin2r900d1ad0jjlm9pc52/dashboards/cmxmmgibm071fad0e3km7qe18
+![Imagem 1](image.png)
+![Imagem 2](image-1.png)
+![Imagem 3](image-2.png)
 
 ## Arquitetura do Sistema (Hexagonal — Ports & Adapters)
 
