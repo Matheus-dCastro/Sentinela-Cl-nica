@@ -9,6 +9,14 @@ Sistema multiagente (**LangGraph + MCP + RAG**) para triagem clínica, seguranç
 
 ---
 
+## Arquivos online:
+para o notebook ja com as key do groq (link a baixo) é preciso solicitar o acesso para o documento:
+
+
+   Notebook: https://colab.research.google.com/drive/1Ti3Qanh_hlwVm5bwpI9Kwfzm9JLJf3aS?usp=sharing 
+   
+   langfuse: https://us.cloud.langfuse.com/project/cmxmin2r900d1ad0jjlm9pc52/dashboards/cmxmmgibm071fad0e3km7qe18
+
 ## Arquitetura do Sistema (Hexagonal — Ports & Adapters)
 
 O projeto adota **Arquitetura Hexagonal (Ports & Adapters)** para isolar as regras clínicas e fluxos de triagem da infraestrutura externa (FastAPI, PostgreSQL/`pgvector`, Worker Colab via HTTP, APIs de LLM, LangGraph e MCP).
