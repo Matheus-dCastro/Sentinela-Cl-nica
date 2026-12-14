@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +35,15 @@ class SentinelaSettings(BaseSettings):
         default=False,
         alias="GEMINI_STORE_INTERACTIONS",
         description="Desativa retenção remota por padrão (conformidade LGPD em saúde).",
+    )
+
+    # --- Observabilidade (Langfuse Cloud): usada pelo benchmark quando as chaves existem ---
+    langfuse_public_key: str = Field(default="", alias="LANGFUSE_PUBLIC_KEY")
+    langfuse_secret_key: str = Field(default="", alias="LANGFUSE_SECRET_KEY")
+    langfuse_host: str = Field(
+        default="https://cloud.langfuse.com",
+        validation_alias=AliasChoices("LANGFUSE_BASE_URL", "LANGFUSE_HOST"),
+        description="Região do projeto: UE https://cloud.langfuse.com, EUA https://us.cloud.langfuse.com.",
     )
 
     # --- Motor clínico da API real (uma das 3 arquiteturas da P3, ou o simulado) ---
