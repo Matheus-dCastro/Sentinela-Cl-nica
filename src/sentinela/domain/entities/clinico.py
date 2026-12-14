@@ -223,8 +223,7 @@ class ItemEstoqueMedicamento:
     estoque_minimo: int
     abaixo_do_minimo: bool
     consumo_por_faixa: dict[str, int] = field(default_factory=dict)
-    media_diaria: float = 0.0
-    dias_de_cobertura: float | None = None
+    previsao_dias: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

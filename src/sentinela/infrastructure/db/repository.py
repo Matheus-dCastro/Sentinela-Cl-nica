@@ -433,11 +433,22 @@ class RepositorioClinico:
                 item["consumo_por_faixa"][faixa] = consumo
 
         for item in itens.values():
-            media = sum(item["consumo_por_faixa"].values()) / dias
             item["abaixo_do_minimo"] = item["disponivel"] < item["estoque_minimo"]
-            item["media_diaria"] = round(media, 2)
-            item["dias_de_cobertura"] = round(item["disponivel"] / media, 1) if media else None
         return list(itens.values())
+
+    def consultar_consumo_diario(self, dias: int = 30) -> dict[int, dict[date, int]]:
+        """Consumo de cada medicamento por dia, somando as faixas etárias."""
+        with self._leitura() as conn:
+            linhas = conn.execute(
+                "SELECT medicamento_id, data, SUM(quantidade)::INTEGER AS quantidade "
+                "FROM consumo_medicamentos WHERE data > CURRENT_DATE - %(dias)s::INTEGER "
+                "GROUP BY medicamento_id, data ORDER BY medicamento_id, data",
+                {"dias": dias},
+            ).fetchall()
+        consumo: dict[int, dict[date, int]] = {}
+        for linha in linhas:
+            consumo.setdefault(linha["medicamento_id"], {})[linha["data"]] = linha["quantidade"]
+        return consumo
 
 
 def _exigir_aprovador(nome: str | None) -> None:

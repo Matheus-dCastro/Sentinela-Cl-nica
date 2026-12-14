@@ -105,5 +105,11 @@ def listar_estoque(
     principio_ativo: str | None = None,
     dias: Annotated[int, Query(ge=1, le=365)] = 30,
 ) -> list[EstoqueItemOut]:
-    """Estoque, consumo por faixa etária e dias de cobertura."""
+    """Estoque e consumo por faixa etária, sem a previsão (que consulta a IA)."""
     return servico.listar_estoque(principio_ativo, dias)
+
+
+@router.get("/estoque/previsao", response_model=list[EstoqueItemOut], responses=_ERROS)
+def prever_estoque(servico: Servico) -> list[EstoqueItemOut]:
+    """Estoque com a previsão do agente de medicamentos para quando cada item acaba."""
+    return servico.prever_estoque()

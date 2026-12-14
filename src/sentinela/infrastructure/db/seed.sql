@@ -15,14 +15,17 @@ INSERT INTO pacientes (token, nome, cpf, data_nascimento, sexo, alergias_status)
     ('PAC-0009', 'Iara Protótipo',    '10007127103', '1998-11-23', 'F', 'nega'),
     ('PAC-0010', 'João Cenário',      '10007919042', '2020-05-09', 'M', 'possui'),
     ('PAC-0011', 'Kátia Genérica',    '10008710961', '1980-01-30', 'F', 'nao_informado'),
-    ('PAC-0012', 'Lucas Simulado',    '10009502807', '1967-09-18', 'M', 'possui');
+    ('PAC-0012', 'Lucas Simulado',    '10009502807', '1967-09-18', 'M', 'possui'),
+    -- gestante com alergia e medicação que interage com anti-inflamatórios
+    ('PAC-0013', 'Marina Exemplo',    '10010294619', '1996-02-20', 'F', 'possui');
 
 INSERT INTO alergias (paciente_id, substancia, reacao, registrado_por)
 SELECT p.id, v.substancia, v.reacao, 'enfermeiro'
 FROM (VALUES
     ('PAC-0007', 'penicilina', 'urticária e falta de ar'),
     ('PAC-0010', 'dipirona', 'manchas na pele'),
-    ('PAC-0012', 'anti-inflamatórios não esteroidais', 'broncoespasmo')
+    ('PAC-0012', 'anti-inflamatórios não esteroidais', 'broncoespasmo'),
+    ('PAC-0013', 'penicilina', 'urticária')
 ) AS v (token, substancia, reacao)
 JOIN pacientes p USING (token);
 
@@ -33,7 +36,8 @@ FROM (VALUES
     ('PAC-0008', 'hipertensão arterial'),
     ('PAC-0008', 'diabetes tipo 2'),
     ('PAC-0008', 'insuficiência renal crônica'),
-    ('PAC-0012', 'asma')
+    ('PAC-0012', 'asma'),
+    ('PAC-0013', 'trombose venosa profunda')
 ) AS v (token, descricao)
 JOIN pacientes p USING (token);
 
@@ -44,7 +48,8 @@ FROM (VALUES
     ('PAC-0008', 'losartana', '50 mg 12/12h'),
     ('PAC-0008', 'metformina', '850 mg 12/12h'),
     ('PAC-0008', 'varfarina', '5 mg 1x/dia'),
-    ('PAC-0012', 'salbutamol', 'quando necessário')
+    ('PAC-0012', 'salbutamol', 'quando necessário'),
+    ('PAC-0013', 'heparina', '5.000 UI 12/12h')
 ) AS v (token, nome, posologia)
 JOIN pacientes p USING (token);
 
@@ -58,7 +63,8 @@ FROM (VALUES
     ('PAC-0004', 'corte pequeno na mão', FALSE, 'VERDE',   'limpeza e curativo',             '2026-10-01 08:30-03'),
     ('PAC-0008', 'pico hipertensivo',    FALSE, 'AMARELO', 'ajuste de medicação',            '2026-08-10 09:00-03'),
     ('PAC-0009', 'náusea e tontura',     TRUE,  'VERDE',   'hidratação; seguir pré-natal',   '2026-11-20 14:30-03'),
-    ('PAC-0012', 'crise de asma',        FALSE, 'LARANJA', 'broncodilatador e observação',   '2026-05-04 22:15-03')
+    ('PAC-0012', 'crise de asma',        FALSE, 'LARANJA', 'broncodilatador e observação',   '2026-05-04 22:15-03'),
+    ('PAC-0013', 'consulta de pré-natal', TRUE, 'VERDE',   'seguir pré-natal',               '2026-12-01 09:00-03')
 ) AS v (token, queixa, gestante, cor, indicacoes, criado_em)
 JOIN pacientes p USING (token);
 

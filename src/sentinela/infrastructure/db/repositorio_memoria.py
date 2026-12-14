@@ -39,11 +39,13 @@ _PACIENTES: tuple[tuple[str, str, str, date, str, str], ...] = (
     ("PAC-0010", "João Cenário", "10007919042", date(2020, 5, 9), "M", "possui"),
     ("PAC-0011", "Kátia Genérica", "10008710961", date(1980, 1, 30), "F", "nao_informado"),
     ("PAC-0012", "Lucas Simulado", "10009502807", date(1967, 9, 18), "M", "possui"),
+    ("PAC-0013", "Marina Exemplo", "10010294619", date(1996, 2, 20), "F", "possui"),
 )
 _ALERGIAS = (
     ("PAC-0007", "penicilina: urticária e falta de ar"),
     ("PAC-0010", "dipirona: manchas na pele"),
     ("PAC-0012", "anti-inflamatórios não esteroidais: broncoespasmo"),
+    ("PAC-0013", "penicilina: urticária"),
 )
 _COMORBIDADES = (
     ("PAC-0005", "hipotireoidismo"),
@@ -51,6 +53,7 @@ _COMORBIDADES = (
     ("PAC-0008", "diabetes tipo 2"),
     ("PAC-0008", "insuficiência renal crônica"),
     ("PAC-0012", "asma"),
+    ("PAC-0013", "trombose venosa profunda"),
 )
 _MEDICACOES = (
     ("PAC-0005", "levotiroxina 50 mcg 1x/dia"),
@@ -58,6 +61,7 @@ _MEDICACOES = (
     ("PAC-0008", "metformina 850 mg 12/12h"),
     ("PAC-0008", "varfarina 5 mg 1x/dia"),
     ("PAC-0012", "salbutamol quando necessário"),
+    ("PAC-0013", "heparina 5.000 UI 12/12h"),
 )
 # (token, queixa, gestante, cor, indicações, data)
 _ATENDIMENTOS_PREVIOS = (
@@ -89,6 +93,7 @@ _ATENDIMENTOS_PREVIOS = (
         "broncodilatador e observação",
         date(2025, 5, 4),
     ),
+    ("PAC-0013", "consulta de pré-natal", True, "VERDE", "seguir pré-natal", date(2026, 12, 1)),
 )
 # (principio_ativo, apresentacao, estoque, minimo, consumo em 30 dias: criança, adulto, idoso)
 _MEDICAMENTOS: tuple[tuple[str, str, int, int, int, int, int], ...] = (
@@ -124,6 +129,15 @@ def cpf_valido(cpf: str) -> bool:
         if (soma * 10) % 11 % 10 != int(cpf[n]):
             return False
     return True
+
+
+def _distribuir(total: int, dias: int = 30) -> dict[date, int]:
+    """Espalha o consumo inventado pelos dias anteriores, para haver um histórico diário."""
+    por_dia, resto = divmod(total, dias)
+    return {
+        date.today() - timedelta(days=d): por_dia + (1 if d <= resto else 0)
+        for d in range(1, dias + 1)
+    }
 
 
 def _limpos(itens: Sequence[str]) -> list[str]:
@@ -166,6 +180,7 @@ class RepositorioEmMemoria:
                 "quantidade_estoque": estoque,
                 "estoque_minimo": minimo,
                 "consumo": {"crianca": crianca, "adulto": adulto, "idoso": idoso},
+                "consumo_diario": _distribuir(crianca + adulto + idoso),
             }
             for i, (principio, apresentacao, estoque, minimo, crianca, adulto, idoso) in enumerate(
                 _MEDICAMENTOS, start=1
@@ -451,6 +466,9 @@ class RepositorioEmMemoria:
             prescricao = self._prescricoes[reserva["prescricao_id"]]
             token = self._atendimentos[prescricao["atendimento_id"]]["paciente_token"]
             faixa = self._faixa(token)
+            hoje = date.today()
+            diario = medicamento["consumo_diario"]
+            diario[hoje] = diario.get(hoje, 0) + reserva["quantidade"]
             if faixa in medicamento["consumo"]:
                 medicamento["consumo"][faixa] += reserva["quantidade"]
             reserva["status"] = "administrada"
@@ -514,7 +532,6 @@ class RepositorioEmMemoria:
                     continue
                 disponivel = self._disponivel(m)
                 consumo = {f: m["consumo"].get(f, 0) for f in _FAIXAS}
-                media = sum(consumo.values()) / 30
                 itens.append(
                     {
                         "medicamento_id": m["medicamento_id"],
@@ -525,13 +542,21 @@ class RepositorioEmMemoria:
                         "estoque_minimo": m["estoque_minimo"],
                         "abaixo_do_minimo": disponivel < m["estoque_minimo"],
                         "consumo_por_faixa": consumo,
-                        "media_diaria": round(media, 2),
-                        "dias_de_cobertura": round(disponivel / media, 1) if media else None,
                     }
                 )
             if filtro and not itens:
                 raise FerramentaMcpError(f"Medicamento não cadastrado na farmácia: {filtro}")
             return itens
+
+    def consultar_consumo_diario(self, dias: int = 30) -> dict[int, dict[date, int]]:
+        inicio = date.today() - timedelta(days=dias)
+        with self._lock:
+            return {
+                m["medicamento_id"]: {
+                    d: q for d, q in m["consumo_diario"].items() if d > inicio and q
+                }
+                for m in self._medicamentos.values()
+            }
 
     # --------------------------------------------------------------- auxiliares
     def _obter_paciente(self, token: str) -> dict[str, Any]:

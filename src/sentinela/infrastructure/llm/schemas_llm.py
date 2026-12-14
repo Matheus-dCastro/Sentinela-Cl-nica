@@ -161,7 +161,7 @@ class AnaliseMedicamentosSchema(BaseModel):
 
     cobertura_por_faixa_resumo: str = Field(
         description=(
-            "Resumo objetivo da disponibilidade em estoque, média diária, dias de cobertura e "
+            "Resumo objetivo da disponibilidade em estoque, previsão de duração em dias e "
             "consumo por faixa etária a partir dos dados do MCP."
         )
     )
@@ -245,6 +245,25 @@ class AnaliseMedicamentosSchema(BaseModel):
             fontes_rag=_clean_tuple(fontes_rag),
             status_hitl=StatusHitl.PENDENTE_APROVACAO,
         )
+
+
+class PrevisaoMedicamentoSchema(BaseModel):
+    """Quantos dias o estoque disponível de um medicamento ainda deve durar."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    medicamento_id: int = Field(description="ID do medicamento, como recebido.")
+    dias_restantes: int = Field(description="Dias inteiros, a partir de hoje, até acabar.")
+
+
+class PrevisaoEstoqueSchema(BaseModel):
+    """Previsão de duração do estoque (tarefa do Especialista de Medicamentos)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    previsoes: list[PrevisaoMedicamentoSchema] = Field(
+        default_factory=list, description="Uma previsão para cada medicamento recebido."
+    )
 
 
 class AlertaSegurancaSchema(BaseModel):

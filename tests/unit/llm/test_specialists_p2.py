@@ -248,8 +248,7 @@ def test_especialista_medicamentos_propoe_substituto_em_falta_e_valida_id_dispon
             estoque_minimo=50,
             abaixo_do_minimo=True,
             consumo_por_faixa={"adulto": 90, "idoso": 10},
-            media_diaria=3.3,
-            dias_de_cobertura=0.0,
+            previsao_dias=0,
         ),
         ItemEstoqueMedicamento(
             medicamento_id=2,
@@ -260,8 +259,7 @@ def test_especialista_medicamentos_propoe_substituto_em_falta_e_valida_id_dispon
             estoque_minimo=50,
             abaixo_do_minimo=False,
             consumo_por_faixa={"adulto": 60, "crianca": 20, "idoso": 20},
-            media_diaria=3.3,
-            dias_de_cobertura=54.5,
+            previsao_dias=54,
         ),
     ]
     mcp = _FakeMcpReadPort(estoque=estoque)
